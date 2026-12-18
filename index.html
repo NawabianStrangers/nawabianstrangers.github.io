@@ -12,7 +12,9 @@
     --bg:#eef5f1; --danger:#b3261e; --radius:16px;
   }
   *{box-sizing:border-box; margin:0; padding:0;}
-  html,body{height:100%;}
+  /* No fixed height on html/body: the page must grow with its content.
+     (height:100% + a shrinkable .wrap made the footer render on top of
+     the friends card whenever the content was taller than the screen.) */
   body{
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
     background:var(--bg);
@@ -21,7 +23,10 @@
     color:var(--ink);
     display:flex; flex-direction:column; min-height:100dvh;
   }
-  .wrap{width:100%; max-width:560px; margin:0 auto; padding:20px 16px 12px; flex:1; display:flex; flex-direction:column; min-height:0;}
+  /* flex:1 0 auto — the wrap grows to fit its content and never shrinks
+     below it, so the footer always sits below the cards in normal flow
+     and can never overlap them or block taps. */
+  .wrap{width:100%; max-width:560px; margin:0 auto; padding:20px 16px 12px; flex:1 0 auto; display:flex; flex-direction:column;}
   /* Chat view is a fixed-height app screen sized to the *visible*
      viewport (--vvh tracks visualViewport, so the on-screen keyboard
      shrinks the chat area instead of shoving the whole page up).
@@ -29,7 +34,9 @@
      composer sits directly above the keyboard. The footer is hidden
      in chat so it can never push the composer around. */
   body.chat-open{height:var(--vvh,100dvh); min-height:0; overflow:hidden;}
-  body.chat-open .wrap{padding-top:10px; padding-bottom:10px;}
+  /* Only in chat may the wrap shrink to the visible viewport; leaving
+     chat removes .chat-open and the normal page layout fully returns. */
+  body.chat-open .wrap{padding-top:10px; padding-bottom:10px; flex:1 1 auto; min-height:0;}
   body.chat-open footer{display:none;}
   .hidden{display:none !important;}
 
@@ -38,6 +45,10 @@
     display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;letter-spacing:.5px;}
   .brand{font-size:20px;font-weight:800;letter-spacing:-.02em;}
   .brand small{display:block;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.02em;}
+  /* Live "● N online" count (landing header + chat header) */
+  .online-line{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--green-dark);}
+  .online-line .odot{width:8px;height:8px;border-radius:50%;background:#22b573;flex:0 0 auto;}
+  .brand .online-line{margin-top:1px;}
   .backbtn{border:none;background:none;font-size:22px;cursor:pointer;color:var(--ink);padding:4px 8px 4px 0;}
   .pagetitle{font-size:22px;font-weight:800;letter-spacing:-.02em;}
 
@@ -121,6 +132,7 @@
   .chat-head{display:flex;align-items:center;gap:8px;padding-bottom:12px;}
   .chat-head .who{flex:1;font-weight:800;font-size:16px;}
   .chat-head .who small{display:block;font-weight:600;color:var(--muted);font-size:12px;}
+  .chat-head .who .online-line{margin-top:1px;}
   .messages{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:8px;
     padding:6px 2px 12px;min-height:0;}
   .msg{max-width:80%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:1.45;
@@ -200,7 +212,9 @@
   .center{text-align:center;}
   .center .lead{margin-bottom:18px;}
 
-  footer{max-width:560px;margin:0 auto;width:100%;padding:14px 20px 24px;
+  /* Footer is plain in-flow content below .wrap — never fixed/absolute,
+     never overlapping. Hidden only while the chat screen is open. */
+  footer{flex:0 0 auto;max-width:560px;margin:0 auto;width:100%;padding:14px 20px 24px;
     color:var(--muted);font-size:12.5px;line-height:1.6;text-align:center;}
   footer a{color:var(--green-dark);font-weight:600;text-decoration:none;}
   footer .footer-safety{max-width:420px;margin:0 auto;}
@@ -232,7 +246,8 @@
   <section id="view-home">
     <header class="top">
       <div class="logo">NS</div>
-      <div class="brand">Nawabian Strangers<small>Anonymous stranger chat</small></div>
+      <div class="brand">Nawabian Strangers<small>Anonymous stranger chat</small>
+        <span class="online-line hidden" id="home-online"><span class="odot"></span><span class="online-count"></span>&nbsp;online</span></div>
     </header>
 
     <div class="card">
@@ -411,7 +426,8 @@
   <section id="view-chat" class="hidden">
     <div class="chat-head">
       <button class="backbtn" id="btn-chat-back" aria-label="Leave">&#8249;</button>
-      <div class="who"><span id="chat-who">Stranger</span><small id="chat-status">Connecting…</small></div>
+      <div class="who"><span id="chat-who">Stranger</span><small id="chat-status">Connecting…</small>
+        <span class="online-line hidden" id="chat-online"><span class="odot"></span><span class="online-count"></span>&nbsp;online</span></div>
       <button class="iconbtn" id="btn-report">Report</button>
     </div>
 
@@ -531,6 +547,15 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('scroll', syncViewportHeight);
 }
 syncViewportHeight();
+// Live online count, pushed by the server whenever it changes
+// ({type:'online', count}, plus an initial value in welcome/restored).
+function updateOnlineCount(count) {
+  if (typeof count !== 'number' || count < 0) return;
+  const text = count.toLocaleString('en-US');
+  document.querySelectorAll('.online-count').forEach((el) => { el.textContent = text; });
+  $('home-online').classList.remove('hidden');
+  $('chat-online').classList.remove('hidden');
+}
 function toast(text, durationMs) {
   const el = document.createElement('div');
   el.className = 'toast';
@@ -595,6 +620,7 @@ function send(obj) {
 function handle(msg) {
   switch (msg.type) {
     case 'welcome':
+      updateOnlineCount(msg.online);
       syncFriends(msg.friends);
       if (msg.state === 'idle' && (inChat || searching)) {
         // Reconnected after the server's grace period expired: the old
@@ -613,6 +639,10 @@ function handle(msg) {
       break;
     case 'presence':
       syncFriends(msg.friends);
+      break;
+
+    case 'online':
+      updateOnlineCount(msg.count);
       break;
 
     case 'searching':
@@ -639,9 +669,12 @@ function handle(msg) {
       searching = false; inChat = true;
       currentPairId = msg.pairId || null;
       currentVia = msg.via || 'random';
-      // Next would end the chat and find a new stranger — hide it in
-      // friend chats so it can't be tapped by accident.
-      $('btn-next').classList.toggle('hidden', currentVia === 'friend' || !!currentPairId);
+      // Remember the pool this chat came from so Next / New chat search
+      // there again (friend chats keep the last selected pool).
+      if (msg.pool === 'nawabian' || msg.pool === 'worldwide') pool = msg.pool;
+      // Next is ALWAYS visible, including friend chats: the friend stays
+      // in the friend list and can be reconnected with later, so leaving
+      // via Next to find a new stranger is always an option.
       stayState = currentPairId ? 'linked' : 'idle';
       show('chat');
       chatMsgCount = 0;
@@ -788,10 +821,9 @@ function handle(msg) {
       stayState = 'linked';
       removeStayCard();
       // The partner is a friend now, even though this started as a
-      // random chat: record the pairing and hide Next so the friend
-      // chat can't be ended by accident (same as invited friend chats).
+      // random chat: record the pairing. Next stays visible — the
+      // friend is saved in the friend list for later either way.
       currentPairId = msg.pairId;
-      $('btn-next').classList.add('hidden');
       const friends = loadFriends();
       if (!friends.some((f) => f.pairId === msg.pairId)) {
         friends.push({ pairId: msg.pairId, code: msg.code, nickname: 'Friend ' + (friends.length + 1) });
@@ -834,6 +866,7 @@ function handle(msg) {
     }
 
     case 'restored': {
+      updateOnlineCount(msg.online);
       const friends = loadFriends();
       if (!friends.some((f) => f.pairId === msg.pairId)) {
         friends.push({ pairId: msg.pairId, code: msg.code, nickname: 'Friend ' + (friends.length + 1) });
@@ -1155,9 +1188,10 @@ function removeStayCard() {
   if (card) card.remove();
 }
 // Partner left / disconnected: red "left" line (added by the caller)
-// followed by this card. Home returns to the landing page; New chat
-// searches again in the same pool. Friend chats get Home only — there
-// is no "next stranger" to find from a friend chat.
+// followed by this card. Always BOTH options, friend chats included:
+// Home returns to the landing page; New chat searches again in the
+// current pool (the pool this chat came from, or the last selected
+// pool for a friend chat opened from home).
 function showChatOverCard() {
   const old = $('chat-over-card');
   if (old) old.remove();
@@ -1174,13 +1208,11 @@ function showChatOverCard() {
   homeBtn.textContent = 'Home';
   homeBtn.onclick = () => show('home');
   row.appendChild(homeBtn);
-  if (currentVia !== 'friend' && !currentPairId) {
-    const newBtn = document.createElement('button');
-    newBtn.className = 'btn';
-    newBtn.textContent = 'New chat';
-    newBtn.onclick = () => { clearDraft(); send({ type: 'find', pool }); };
-    row.appendChild(newBtn);
-  }
+  const newBtn = document.createElement('button');
+  newBtn.className = 'btn';
+  newBtn.textContent = 'New chat';
+  newBtn.onclick = () => { clearDraft(); send({ type: 'find', pool }); };
+  row.appendChild(newBtn);
   card.appendChild(row);
   $('messages').appendChild(card);
   scrollMessages();
@@ -1428,9 +1460,10 @@ $('composer').addEventListener('input', (e) => {
 });
 
 $('btn-next').onclick = () => {
-  if (currentVia === 'friend') return; // hidden in friend chats; belt & braces
-  if (currentPairId) return; // became friends during this random chat
   if (!inChat) return; // disabled after the partner left; card offers New chat
+  // Works in every chat, friend chats included: leave and search for a
+  // new random stranger in the current pool (the pool this chat came
+  // from, or the last selected pool for a friend chat from home).
   clearBanner();
   removeStayCard();
   clearDraft();
@@ -1438,7 +1471,7 @@ $('btn-next').onclick = () => {
   updateComposer();
   $('messages').innerHTML = '';
   msgStore = {};
-  send({ type: 'next' }); // straight to searching for someone new
+  send({ type: 'next', pool }); // straight to searching for someone new
 };
 $('btn-chat-back').onclick = () => {
   if (searching) send({ type: 'cancel_find' });
