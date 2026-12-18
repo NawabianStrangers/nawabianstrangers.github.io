@@ -142,9 +142,16 @@
   .center{text-align:center;}
   .center .lead{margin-bottom:18px;}
 
-  footer{max-width:560px;margin:0 auto;width:100%;padding:10px 16px 22px;
+  footer{max-width:560px;margin:0 auto;width:100%;padding:14px 20px 24px;
     color:var(--muted);font-size:12.5px;line-height:1.6;text-align:center;}
   footer a{color:var(--green-dark);font-weight:600;text-decoration:none;}
+  footer .footer-safety{max-width:420px;margin:0 auto;}
+  footer .nowrap{white-space:nowrap;}
+  footer .footer-links{margin-top:10px;font-size:13px;}
+  footer .footer-tagline{margin-top:6px;}
+  footer .footer-credit{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);
+    font-size:12px;letter-spacing:.02em;}
+  footer .footer-credit strong{color:var(--green-dark);font-weight:700;}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);
     color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;
     box-shadow:0 6px 20px rgba(0,0,0,.2);z-index:50;max-width:90vw;text-align:center;}
@@ -373,10 +380,13 @@
 </div>
 
 <footer>
-  Feeling low or unsafe? Talk to <strong>Kaan Pete Roi</strong> — free, confidential:
-  <a href="tel:+8809612119911">09612-119911</a> · Emergency: <a href="tel:999">999</a><br>
-  <a href="#" data-doc="terms">Terms</a> · <a href="#" data-doc="privacy">Privacy Policy</a>
-  · Nawabian Strangers — anonymous, 18+, text only.
+  <p class="footer-safety">Feeling low or unsafe? Talk to <strong>Kaan Pete Roi</strong> —
+    free, confidential: <a class="nowrap" href="tel:+8809612119911">09612-119911</a><br>
+    Emergency: <a class="nowrap" href="tel:999">999</a></p>
+  <p class="footer-links"><a href="#" data-doc="terms">Terms</a> ·
+    <a href="#" data-doc="privacy">Privacy Policy</a></p>
+  <p class="footer-tagline">Nawabian Strangers — anonymous, 18+, text only.</p>
+  <p class="footer-credit">Developed by <strong>Md Mainul Islam</strong></p>
 </footer>
 
 <div id="modal-slot"></div>
