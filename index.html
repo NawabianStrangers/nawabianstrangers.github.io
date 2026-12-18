@@ -410,9 +410,12 @@ let pool = 'nawabian';
 let inChat = false;
 let searching = false;
 let currentPairId = null;      // set when chatting with a saved friend
+let currentVia = null;         // 'random' | 'friend' for the current chat
 let stayState = 'idle';        // idle | pending | linked
 let presence = {};             // pairId -> online bool
-let typingTimer = null;
+let typingStopTimer = null;    // sender: send typing-stop after idle
+let lastTypingSent = 0;        // sender: throttle typing notifications
+let typingHideTimer = null;    // receiver: auto-hide typing indicator
 let reconnectTimer = null;
 let reconnectDelay = 1000;     // backoff, doubles up to 15s, reset on open
 let stopped = false;           // banned or replaced by another tab: no reconnect
@@ -489,8 +492,7 @@ function send(obj) {
 function handle(msg) {
   switch (msg.type) {
     case 'welcome':
-      (msg.friends || []).forEach((f) => { presence[f.pairId] = f.online; });
-      renderFriends();
+      syncFriends(msg.friends);
       if (msg.state === 'idle' && (inChat || searching)) {
         // Reconnected after the server's grace period expired: the old
         // chat/search is gone.
@@ -501,8 +503,7 @@ function handle(msg) {
       }
       break;
     case 'presence':
-      (msg.friends || []).forEach((f) => { presence[f.pairId] = f.online; });
-      renderFriends();
+      syncFriends(msg.friends);
       break;
 
     case 'searching':
@@ -528,6 +529,10 @@ function handle(msg) {
       // page when the friend accepts, and previously never transitioned.
       searching = false; inChat = true;
       currentPairId = msg.pairId || null;
+      currentVia = msg.via || 'random';
+      // Next would end the chat and find a new stranger — hide it in
+      // friend chats so it can't be tapped by accident.
+      $('btn-next').classList.toggle('hidden', currentVia === 'friend');
       stayState = currentPairId ? 'linked' : 'idle';
       show('chat');
       $('chat-searching').classList.add('hidden');
@@ -586,7 +591,9 @@ function handle(msg) {
       systemMsg(msg.reason === 'disconnected'
         ? 'The stranger disconnected.'
         : 'The stranger left the chat.');
-      systemMsg('Tap Next to meet someone new, or End to go back.');
+      systemMsg(currentVia === 'friend'
+        ? 'Tap End to go back.'
+        : 'Tap Next to meet someone new, or End to go back.');
       setChatStatus('Chat ended');
       break;
 
@@ -648,9 +655,16 @@ function handle(msg) {
       toast('Invite sent. Waiting for your friend…');
       break;
     case 'invite_failed':
-      toast(msg.reason === 'offline' ? 'That friend is offline right now.'
-        : msg.reason === 'busy' ? 'That friend is in another chat right now.'
-        : 'Could not send the invite.');
+      if (msg.reason === 'not_found') {
+        // Server no longer knows this friendship (e.g. its data was
+        // wiped by a redeploy): mark the local entry stale right away.
+        markFriendStale(msg.pairId);
+        toast('That friend is no longer available.');
+      } else {
+        toast(msg.reason === 'offline' ? 'That friend is offline right now.'
+          : msg.reason === 'busy' ? 'That friend is in another chat right now.'
+          : 'Could not send the invite.');
+      }
       break;
     case 'invite_declined':
       toast('Your friend declined the invite.');
@@ -671,8 +685,7 @@ function handle(msg) {
         friends.push({ pairId: msg.pairId, code: msg.code, nickname: 'Friend ' + (friends.length + 1) });
         saveFriends(friends);
       }
-      (msg.friends || []).forEach((f) => { presence[f.pairId] = f.online; });
-      renderFriends();
+      syncFriends(msg.friends);
       toast('Friend restored.');
       $('restore-input').value = '';
       break;
@@ -714,16 +727,25 @@ function systemMsg(text, warn) {
   $('messages').appendChild(el);
   scrollMessages();
 }
+// Idempotent: repeated typing events only refresh the expiry timer,
+// they never destroy/recreate the element (that caused visible flicker).
+// The indicator hides on an explicit stop, or after 4s with no refresh
+// (sender refreshes every ~2s while typing, stops after ~3s idle).
 function showTyping() {
-  hideTyping();
-  const el = document.createElement('div');
-  el.className = 'typing';
-  el.id = 'typing-el';
-  el.textContent = 'Stranger is typing…';
-  $('messages').appendChild(el);
-  scrollMessages();
+  let el = $('typing-el');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'typing';
+    el.id = 'typing-el';
+    el.textContent = 'Stranger is typing…';
+    $('messages').appendChild(el);
+    scrollMessages();
+  }
+  clearTimeout(typingHideTimer);
+  typingHideTimer = setTimeout(hideTyping, 4000);
 }
 function hideTyping() {
+  clearTimeout(typingHideTimer);
   const el = $('typing-el');
   if (el) el.remove();
 }
@@ -812,13 +834,42 @@ function promptNickname(pairId, code) {
 }
 
 // ---------- friends list ----------
+// The server's friends array (welcome / presence / restored) is the
+// authoritative list of this user's friendships. A locally saved entry
+// whose pairId is absent from it no longer exists server-side — e.g.
+// the backend's ephemeral disk was wiped by a redeploy — so it is
+// marked stale ("No longer available", Chat disabled, easy Remove)
+// instead of showing Offline forever. A friend who is merely offline
+// is still in the list with online:false and is never marked stale.
+function syncFriends(serverFriends) {
+  const list = serverFriends || [];
+  const known = new Set(list.map((f) => f.pairId));
+  presence = {};
+  list.forEach((f) => { presence[f.pairId] = f.online; });
+  const friends = loadFriends();
+  let changed = false;
+  friends.forEach((f) => {
+    const stale = !known.has(f.pairId);
+    if (!!f.stale !== stale) { f.stale = stale; changed = true; }
+  });
+  if (changed) saveFriends(friends);
+  renderFriends();
+}
+function markFriendStale(pairId) {
+  const friends = loadFriends();
+  const f = friends.find((x) => x.pairId === pairId);
+  if (f && !f.stale) { f.stale = true; saveFriends(friends); }
+  delete presence[pairId];
+  renderFriends();
+}
 function renderFriends() {
   const friends = loadFriends();
   const list = $('friends-list');
   list.innerHTML = '';
   $('friends-empty').classList.toggle('hidden', friends.length > 0);
   friends.forEach((f) => {
-    const online = !!presence[f.pairId];
+    const stale = !!f.stale;
+    const online = !stale && !!presence[f.pairId];
     const row = document.createElement('div');
     row.className = 'friend';
 
@@ -834,7 +885,8 @@ function renderFriends() {
     const name = document.createElement('div');
     name.className = 'name'; name.textContent = f.nickname;
     const status = document.createElement('div');
-    status.className = 'status'; status.textContent = online ? 'Online now' : 'Offline';
+    status.className = 'status';
+    status.textContent = stale ? 'No longer available' : online ? 'Online now' : 'Offline';
     const codeLine = document.createElement('div');
     codeLine.className = 'code-line';
     codeLine.innerHTML = 'Reconnect code: ';
@@ -848,18 +900,22 @@ function renderFriends() {
     const chatBtn = document.createElement('button');
     chatBtn.className = 'iconbtn';
     chatBtn.textContent = 'Chat';
-    chatBtn.disabled = !online;
+    chatBtn.disabled = !online; // stale entries are never online
     chatBtn.onclick = () => { send({ type: 'invite', pairId: f.pairId }); };
     const renameBtn = document.createElement('button');
     renameBtn.className = 'iconbtn';
     renameBtn.textContent = 'Rename';
+    renameBtn.disabled = stale;
     renameBtn.onclick = () => promptNickname(f.pairId, f.code);
     const removeBtn = document.createElement('button');
     removeBtn.className = 'iconbtn';
     removeBtn.textContent = 'Remove';
     removeBtn.onclick = () => {
-      showModal('Remove friend?', 'Remove ' + f.nickname + ' from this device? ' +
-        'You can restore them later with the reconnect code ' + f.code + '.', [
+      showModal('Remove friend?', stale
+        ? 'Remove ' + f.nickname + ' from this device? This friendship no longer ' +
+          'exists on the server, so it cannot be restored.'
+        : 'Remove ' + f.nickname + ' from this device? ' +
+          'You can restore them later with the reconnect code ' + f.code + '.', [
         { label: 'Remove', danger: true, fn: () => {
             saveFriends(loadFriends().filter((x) => x.pairId !== f.pairId));
             renderFriends();
@@ -917,6 +973,11 @@ $('btn-start-chatting').onclick = () => {
 
 $('btn-cancel-search').onclick = () => send({ type: 'cancel_find' });
 
+function stopTyping() {
+  clearTimeout(typingStopTimer);
+  lastTypingSent = 0;
+  send({ type: 'typing', isTyping: false });
+}
 function sendMessage() {
   const box = $('composer');
   const text = box.value.trim();
@@ -925,7 +986,7 @@ function sendMessage() {
   addMsg(text, 'me');
   box.value = '';
   box.style.height = 'auto';
-  send({ type: 'typing', isTyping: false });
+  stopTyping();
 }
 $('btn-send').onclick = sendMessage;
 $('composer').addEventListener('keydown', (e) => {
@@ -935,12 +996,20 @@ $('composer').addEventListener('input', (e) => {
   e.target.style.height = 'auto';
   e.target.style.height = Math.min(e.target.scrollHeight, 110) + 'px';
   if (!inChat) return;
-  send({ type: 'typing', isTyping: true });
-  clearTimeout(typingTimer);
-  typingTimer = setTimeout(() => send({ type: 'typing', isTyping: false }), 1500);
+  // Throttle: notify at most once every 2s while typing (the receiver
+  // keeps the indicator up for 4s per notification, so no flicker),
+  // and send an explicit stop after 3s without typing.
+  const now = Date.now();
+  if (now - lastTypingSent >= 2000) {
+    lastTypingSent = now;
+    send({ type: 'typing', isTyping: true });
+  }
+  clearTimeout(typingStopTimer);
+  typingStopTimer = setTimeout(stopTyping, 3000);
 });
 
 $('btn-next').onclick = () => {
+  if (currentVia === 'friend') return; // hidden in friend chats; belt & braces
   clearBanner();
   clearDraft();
   inChat = false;
