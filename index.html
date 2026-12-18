@@ -79,7 +79,7 @@
 
   /* friends */
   .section-title{font-size:15px;font-weight:800;margin:4px 2px 10px;}
-  .friend{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);}
+  .friend{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap;}
   .friend:last-child{border-bottom:none;padding-bottom:2px;}
   .friend:first-of-type{padding-top:2px;}
   .avatar{width:40px;height:40px;border-radius:50%;background:var(--green-soft);color:var(--green-dark);
@@ -87,16 +87,21 @@
   .presence{position:absolute;right:0;bottom:0;width:11px;height:11px;border-radius:50%;
     background:#b9c6bf;border:2px solid #fff;}
   .presence.on{background:#22b573;}
-  .friend .meta{flex:1;min-width:0;}
-  .friend .name{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .friend .meta{flex:1 1 140px;min-width:0;}
+  .friend .name{font-weight:700;font-size:15px;overflow-wrap:anywhere;}
   .friend .status{font-size:12.5px;color:var(--muted);}
-  .friend .actions{display:flex;gap:6px;}
+  .friend .actions{display:flex;gap:6px;flex-wrap:wrap;}
   .iconbtn{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;
     font-size:13px;font-weight:700;cursor:pointer;color:var(--ink);}
   .iconbtn:hover{border-color:var(--green);color:var(--green-dark);}
   .iconbtn:disabled{opacity:.45;cursor:not-allowed;}
-  .code-line{font-size:12.5px;color:var(--muted);margin-top:2px;}
-  .code-line code{background:var(--green-soft);color:var(--green-dark);padding:1px 6px;border-radius:6px;font-weight:700;}
+  .code-line{font-size:12.5px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere;}
+  .code-line code{background:var(--green-soft);color:var(--green-dark);padding:1px 6px;border-radius:6px;font-weight:700;white-space:nowrap;}
+  /* Narrow phones: avatar + name/status/code on the first line, the
+     Chat/Rename/Remove buttons on their own line below — no overlap. */
+  @media (max-width:480px){
+    .friend .actions{flex-basis:100%;padding-left:52px;}
+  }
   .restore-row{display:flex;gap:8px;margin-top:12px;}
   .restore-row input{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;
     font-size:14px;text-transform:uppercase;min-width:0;}
@@ -124,6 +129,7 @@
   .composer textarea{flex:1;border:1.5px solid var(--line);border-radius:22px;padding:12px 16px;
     font-size:15.5px;font-family:inherit;resize:none;max-height:110px;background:#fff;}
   .composer textarea:focus{outline:none;border-color:var(--green);}
+  .composer textarea:disabled{background:#f2f6f3;color:var(--muted);}
   .sendbtn{flex:0 0 auto;width:48px;height:48px;border-radius:50%;border:none;background:var(--green);
     color:#fff;font-size:19px;cursor:pointer;}
   .sendbtn:disabled{opacity:.45;cursor:not-allowed;}
@@ -408,6 +414,8 @@ let stayState = 'idle';        // idle | pending | linked
 let presence = {};             // pairId -> online bool
 let typingTimer = null;
 let reconnectTimer = null;
+let reconnectDelay = 1000;     // backoff, doubles up to 15s, reset on open
+let stopped = false;           // banned or replaced by another tab: no reconnect
 
 const $ = (id) => document.getElementById(id);
 const views = ['home', 'rules', 'terms', 'privacy', 'chat'];
@@ -426,10 +434,19 @@ function toast(text) {
 }
 
 // ---------- websocket ----------
+// One socket at a time: connect() is a no-op while a socket is open or
+// connecting, so reconnect timers / visibility changes can never create
+// duplicate connections for the same clientId. Reconnects reuse the same
+// stored clientId, and the server resumes the session (room, queue,
+// presence) if we are back within its grace period.
 function connect() {
+  if (stopped) return;
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  clearTimeout(reconnectTimer);
   ws = new WebSocket(BACKEND_URL);
   ws.onopen = () => {
     wsReady = true;
+    reconnectDelay = 1000;
     send({ type: 'hello', clientId: getClientId() });
   };
   ws.onmessage = (ev) => {
@@ -437,17 +454,34 @@ function connect() {
     try { msg = JSON.parse(ev.data); } catch { return; }
     handle(msg);
   };
-  ws.onclose = () => {
+  ws.onclose = (ev) => {
     wsReady = false;
+    updateComposer();
+    if (ev.code === 4001) {
+      // Another tab/window took over this session. Reconnecting would
+      // just fight it for the same clientId.
+      stopped = true;
+      toast('Nawabian Strangers was opened in another tab, so this tab disconnected.');
+      return;
+    }
+    if (ev.code === 4003) { stopped = true; return; } // banned
     if (inChat || searching) {
       systemMsg('Connection lost. Reconnecting…');
       setChatStatus('Reconnecting…');
     }
     clearTimeout(reconnectTimer);
-    reconnectTimer = setTimeout(connect, 2500);
+    reconnectTimer = setTimeout(connect, reconnectDelay);
+    reconnectDelay = Math.min(reconnectDelay * 2, 15000);
   };
   ws.onerror = () => { try { ws.close(); } catch {} };
 }
+// Phone browsers freeze timers/sockets in background tabs; reconnect
+// immediately when the tab becomes visible again instead of waiting
+// for the backoff timer.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !wsReady) connect();
+});
+window.addEventListener('online', () => { if (!wsReady) connect(); });
 function send(obj) {
   if (ws && wsReady) ws.send(JSON.stringify(obj));
 }
@@ -455,6 +489,17 @@ function send(obj) {
 function handle(msg) {
   switch (msg.type) {
     case 'welcome':
+      (msg.friends || []).forEach((f) => { presence[f.pairId] = f.online; });
+      renderFriends();
+      if (msg.state === 'idle' && (inChat || searching)) {
+        // Reconnected after the server's grace period expired: the old
+        // chat/search is gone.
+        inChat = false; searching = false;
+        hideTyping(); clearBanner(); clearDraft(); updateComposer();
+        systemMsg('The connection was lost and the chat has ended.');
+        setChatStatus('Chat ended');
+      }
+      break;
     case 'presence':
       (msg.friends || []).forEach((f) => { presence[f.pairId] = f.online; });
       renderFriends();
@@ -462,6 +507,8 @@ function handle(msg) {
 
     case 'searching':
       searching = true; inChat = false;
+      show('chat');
+      updateComposer();
       $('chat-searching').classList.remove('hidden');
       $('chat-main').classList.add('hidden');
       $('searching-text').textContent = msg.pool === 'nawabian'
@@ -472,31 +519,43 @@ function handle(msg) {
     case 'search_cancelled':
     case 'ended':
       searching = false; inChat = false;
+      clearDraft(); updateComposer();
       show('home');
       break;
 
-    case 'matched':
+    case 'matched': {
+      // Always switch to the chat view: the inviter is on the landing
+      // page when the friend accepts, and previously never transitioned.
       searching = false; inChat = true;
       currentPairId = msg.pairId || null;
       stayState = currentPairId ? 'linked' : 'idle';
+      show('chat');
       $('chat-searching').classList.add('hidden');
       $('chat-main').classList.remove('hidden');
       $('messages').innerHTML = '';
+      if (!msg.resumed) clearDraft();
       clearBanner();
       updateStayButton();
+      updateComposer();
       if (msg.via === 'friend') {
         const f = loadFriends().find((x) => x.pairId === currentPairId);
         $('chat-who').textContent = f ? f.nickname : 'Friend';
-        systemMsg('You are now chatting with your friend. Say hello!');
+        systemMsg(msg.resumed
+          ? 'Reconnected to your friend.'
+          : 'You are now chatting with your friend. Say hello!');
       } else {
         $('chat-who').textContent = 'Stranger';
-        systemMsg(msg.pool === 'nawabian'
-          ? 'You are now chatting with a random Nawabian stranger.'
-          : 'You are now chatting with a random stranger.');
+        systemMsg(msg.resumed
+          ? 'Reconnected to the stranger.'
+          : msg.pool === 'nawabian'
+            ? 'You are now chatting with a random Nawabian stranger.'
+            : 'You are now chatting with a random stranger.');
       }
+      (msg.history || []).forEach((m) => addMsg(m.text, m.mine ? 'me' : 'them'));
       setChatStatus('Connected');
       $('composer').focus();
       break;
+    }
 
     case 'message':
       hideTyping();
@@ -507,10 +566,23 @@ function handle(msg) {
       if (msg.isTyping) showTyping(); else hideTyping();
       break;
 
+    case 'stranger_away':
+      hideTyping();
+      systemMsg('The stranger lost connection. Waiting for them to reconnect…');
+      setChatStatus('Stranger reconnecting…');
+      break;
+
+    case 'stranger_back':
+      systemMsg('The stranger reconnected.');
+      if (inChat) setChatStatus('Connected');
+      break;
+
     case 'stranger_left':
       inChat = false;
       hideTyping();
       clearBanner();
+      clearDraft();
+      updateComposer();
       systemMsg(msg.reason === 'disconnected'
         ? 'The stranger disconnected.'
         : 'The stranger left the chat.');
@@ -524,12 +596,14 @@ function handle(msg) {
 
     case 'reported':
       inChat = false;
+      clearDraft(); updateComposer();
       toast('Thanks — the chat was reported and will be reviewed.');
       show('home');
       break;
 
     case 'banned':
       inChat = false; searching = false;
+      clearDraft(); updateComposer();
       alert('You have been banned from Nawabian Strangers for breaking the rules.');
       show('home');
       break;
@@ -611,6 +685,17 @@ function handle(msg) {
 
 // ---------- chat UI helpers ----------
 function setChatStatus(t) { $('chat-status').textContent = t; }
+// The composer is only usable inside an active, connected chat.
+function updateComposer() {
+  const active = inChat && wsReady;
+  $('composer').disabled = !active;
+  $('btn-send').disabled = !active;
+}
+function clearDraft() {
+  const box = $('composer');
+  box.value = '';
+  box.style.height = 'auto';
+}
 function scrollMessages() {
   const box = $('messages');
   box.scrollTop = box.scrollHeight;
@@ -857,10 +942,13 @@ $('composer').addEventListener('input', (e) => {
 
 $('btn-next').onclick = () => {
   clearBanner();
+  clearDraft();
+  inChat = false;
+  updateComposer();
   $('messages').innerHTML = '';
   send({ type: 'next' });
 };
-$('btn-end').onclick = () => send({ type: 'end' });
+$('btn-end').onclick = () => { clearDraft(); send({ type: 'end' }); };
 $('btn-chat-back').onclick = () => {
   if (searching) send({ type: 'cancel_find' });
   else if (inChat) send({ type: 'end' });
@@ -887,6 +975,7 @@ $('btn-restore').onclick = () => {
 
 // ---------- boot ----------
 renderFriends();
+updateComposer();
 connect();
 show('home');
 </script>
