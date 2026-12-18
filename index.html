@@ -428,12 +428,12 @@ function show(view) {
   if (view !== 'chat') lastView = view;
   window.scrollTo(0, 0);
 }
-function toast(text) {
+function toast(text, durationMs) {
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = text;
   $('toast-slot').appendChild(el);
-  setTimeout(() => el.remove(), 3600);
+  setTimeout(() => el.remove(), durationMs || 3600);
 }
 
 // ---------- websocket ----------
@@ -532,7 +532,7 @@ function handle(msg) {
       currentVia = msg.via || 'random';
       // Next would end the chat and find a new stranger — hide it in
       // friend chats so it can't be tapped by accident.
-      $('btn-next').classList.toggle('hidden', currentVia === 'friend');
+      $('btn-next').classList.toggle('hidden', currentVia === 'friend' || !!currentPairId);
       stayState = currentPairId ? 'linked' : 'idle';
       show('chat');
       $('chat-searching').classList.add('hidden');
@@ -591,7 +591,7 @@ function handle(msg) {
       systemMsg(msg.reason === 'disconnected'
         ? 'The stranger disconnected.'
         : 'The stranger left the chat.');
-      systemMsg(currentVia === 'friend'
+      systemMsg(currentVia === 'friend' || currentPairId
         ? 'Tap End to go back.'
         : 'Tap Next to meet someone new, or End to go back.');
       setChatStatus('Chat ended');
@@ -638,11 +638,15 @@ function handle(msg) {
     case 'stay_linked': {
       stayState = 'linked';
       updateStayButton();
+      // The partner is a friend now, even though this started as a
+      // random chat: record the pairing and hide Next so the friend
+      // chat can't be ended by accident (same as invited friend chats).
+      currentPairId = msg.pairId;
+      $('btn-next').classList.add('hidden');
       const friends = loadFriends();
       if (!friends.some((f) => f.pairId === msg.pairId)) {
         friends.push({ pairId: msg.pairId, code: msg.code, nickname: 'Friend ' + (friends.length + 1) });
         saveFriends(friends);
-        currentPairId = msg.pairId;
         promptNickname(msg.pairId, msg.code);
       } else {
         toast('You are already saved as friends.');
@@ -667,14 +671,15 @@ function handle(msg) {
       }
       break;
     case 'invite_declined':
-      toast('Your friend declined the invite.');
+      // Longer-lived: the inviter may have just switched back to this tab.
+      toast('Your friend declined the invite.', 8000);
       break;
     case 'invite_received': {
       const f = loadFriends().find((x) => x.pairId === msg.pairId);
       const name = f ? f.nickname : 'A friend';
       showModal('Chat invite', name + ' would like to chat with you now.', [
         { label: 'Accept', primary: true, fn: () => { send({ type: 'invite_response', pairId: msg.pairId, accept: true }); show('chat'); } },
-        { label: 'Decline', fn: () => send({ type: 'invite_response', pairId: msg.pairId, accept: false }) },
+        { label: 'Decline', fn: () => { send({ type: 'invite_response', pairId: msg.pairId, accept: false }); toast('Invite declined.'); } },
       ]);
       break;
     }
@@ -731,16 +736,26 @@ function systemMsg(text, warn) {
 // they never destroy/recreate the element (that caused visible flicker).
 // The indicator hides on an explicit stop, or after 4s with no refresh
 // (sender refreshes every ~2s while typing, stops after ~3s idle).
+function typingLabel() {
+  // In a friend chat (or a random chat where you just became friends)
+  // name the friend instead of calling them a stranger.
+  if (currentPairId) {
+    const f = loadFriends().find((x) => x.pairId === currentPairId);
+    if (f && f.nickname) return f.nickname + ' is typing…';
+    return 'Friend is typing…';
+  }
+  return currentVia === 'friend' ? 'Friend is typing…' : 'Stranger is typing…';
+}
 function showTyping() {
   let el = $('typing-el');
   if (!el) {
     el = document.createElement('div');
     el.className = 'typing';
     el.id = 'typing-el';
-    el.textContent = 'Stranger is typing…';
     $('messages').appendChild(el);
     scrollMessages();
   }
+  el.textContent = typingLabel();
   clearTimeout(typingHideTimer);
   typingHideTimer = setTimeout(hideTyping, 4000);
 }
@@ -1010,6 +1025,7 @@ $('composer').addEventListener('input', (e) => {
 
 $('btn-next').onclick = () => {
   if (currentVia === 'friend') return; // hidden in friend chats; belt & braces
+  if (currentPairId) return; // became friends during this random chat
   clearBanner();
   clearDraft();
   inChat = false;
