@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Nawabian Strangers — Chat with a random stranger</title>
 <meta name="description" content="Anonymous text chat with a random stranger. No signup, no profiles, chats deleted when they end. 18+ only.">
 <style>
@@ -21,7 +21,16 @@
     color:var(--ink);
     display:flex; flex-direction:column; min-height:100dvh;
   }
-  .wrap{width:100%; max-width:560px; margin:0 auto; padding:20px 16px 12px; flex:1; display:flex; flex-direction:column;}
+  .wrap{width:100%; max-width:560px; margin:0 auto; padding:20px 16px 12px; flex:1; display:flex; flex-direction:column; min-height:0;}
+  /* Chat view is a fixed-height app screen sized to the *visible*
+     viewport (--vvh tracks visualViewport, so the on-screen keyboard
+     shrinks the chat area instead of shoving the whole page up).
+     Header stays at the top, messages scroll in the middle, and the
+     composer sits directly above the keyboard. The footer is hidden
+     in chat so it can never push the composer around. */
+  body.chat-open{height:var(--vvh,100dvh); min-height:0; overflow:hidden;}
+  body.chat-open .wrap{padding-top:10px; padding-bottom:10px;}
+  body.chat-open footer{display:none;}
   .hidden{display:none !important;}
 
   header.top{display:flex; align-items:center; gap:10px; padding:6px 2px 18px;}
@@ -112,29 +121,78 @@
   .chat-head{display:flex;align-items:center;gap:8px;padding-bottom:12px;}
   .chat-head .who{flex:1;font-weight:800;font-size:16px;}
   .chat-head .who small{display:block;font-weight:600;color:var(--muted);font-size:12px;}
-  .messages{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;
-    padding:6px 2px 12px;min-height:240px;}
+  .messages{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:8px;
+    padding:6px 2px 12px;min-height:0;}
   .msg{max-width:80%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:1.45;
-    word-wrap:break-word;white-space:pre-wrap;}
+    word-wrap:break-word;white-space:pre-wrap;position:relative;
+    /* Horizontal drags are swipe-to-reply (handled in JS); vertical
+       movement still scrolls the message list natively. */
+    touch-action:pan-y;user-select:none;-webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent;cursor:pointer;}
   .msg.me{align-self:flex-end;background:var(--green);color:#fff;border-bottom-right-radius:6px;}
   .msg.them{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:6px;}
+  .msg.swiping{transition:none;}
+  .msg.snapback{transition:transform .18s ease;}
+  /* Quoted original inside a reply bubble */
+  .msg .quote{background:rgba(20,60,45,.07);border-left:3px solid var(--green);
+    border-radius:8px;padding:6px 9px;margin-bottom:7px;font-size:13px;line-height:1.4;
+    white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+  .msg.me .quote{background:rgba(255,255,255,.18);border-left-color:#fff;}
+  .msg .quote .qwho{display:block;font-weight:700;font-size:12px;margin-bottom:1px;}
+  .msg.them .quote .qwho{color:var(--green-dark);}
+  /* Reaction badge overlapping the bubble's bottom corner */
+  .msg.has-reaction{margin-bottom:11px;}
+  .msg .reaction-badge{position:absolute;bottom:-11px;background:#fff;border:1px solid var(--line);
+    border-radius:999px;padding:1px 6px;font-size:12.5px;line-height:1.35;
+    box-shadow:0 2px 6px rgba(20,60,45,.14);white-space:nowrap;}
+  .msg.me .reaction-badge{right:8px;}
+  .msg.them .reaction-badge{left:8px;}
+  /* Floating reaction picker (tap a bubble) */
+  .reaction-bar{position:fixed;z-index:55;display:flex;gap:2px;background:#fff;
+    border:1px solid var(--line);border-radius:999px;padding:5px 7px;
+    box-shadow:0 8px 24px rgba(20,60,45,.22);}
+  .reaction-bar button{border:none;background:none;font-size:25px;line-height:1.15;
+    padding:3px 4px;border-radius:50%;cursor:pointer;}
+  .reaction-bar button:active{transform:scale(1.2);}
+  .reaction-bar button.mine{background:var(--green-soft);}
+  /* Reply preview above the composer */
+  .reply-bar{display:flex;align-items:center;gap:10px;background:#fff;
+    border:1.5px solid var(--line);border-left:4px solid var(--green);
+    border-radius:12px;padding:8px 8px 8px 12px;margin-top:8px;}
+  .reply-bar .rtext{flex:1;min-width:0;font-size:13.5px;line-height:1.4;}
+  .reply-bar .rwho{display:block;font-weight:700;color:var(--green-dark);font-size:12.5px;}
+  .reply-bar .rsnip{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .reply-bar .rx{flex:0 0 auto;border:none;background:var(--green-soft);color:var(--green-dark);
+    width:30px;height:30px;border-radius:50%;font-size:15px;font-weight:700;cursor:pointer;}
   .sys{align-self:center;color:var(--muted);font-size:13px;text-align:center;padding:4px 10px;line-height:1.5;}
   .sys.warn{color:#9a6a00;background:#fff7e0;border:1px solid #f0dfae;border-radius:10px;}
+  .sys.left{color:var(--danger);font-weight:600;font-size:14px;}
+  /* In-chat cards (stay-in-touch prompt, chat-over) */
+  .inline-card{align-self:center;width:min(100%,380px);background:#fff;border:1px solid var(--line);
+    border-radius:18px;padding:16px;margin:6px 0;box-shadow:0 2px 10px rgba(20,60,45,.06);text-align:center;}
+  .inline-card h3{font-size:16px;font-weight:800;margin-bottom:12px;}
+  .inline-card .row{display:flex;gap:8px;}
+  .inline-card .row .btn{flex:1;padding:12px 8px;font-size:14.5px;}
   .typing{align-self:flex-start;color:var(--muted);font-size:13px;font-style:italic;padding:2px 6px;}
   .banner{background:#fff;border:1.5px solid var(--green);border-radius:14px;padding:14px;margin-bottom:10px;}
   .banner p{font-size:14.5px;line-height:1.5;margin-bottom:10px;}
   .banner .row{display:flex;gap:8px;}
   .banner .row .btn{flex:1;padding:11px;font-size:14.5px;}
-  .composer{display:flex;gap:8px;align-items:flex-end;padding-top:8px;}
-  .composer textarea{flex:1;border:1.5px solid var(--line);border-radius:22px;padding:12px 16px;
-    font-size:15.5px;font-family:inherit;resize:none;max-height:110px;background:#fff;}
-  .composer textarea:focus{outline:none;border-color:var(--green);}
-  .composer textarea:disabled{background:#f2f6f3;color:var(--muted);}
-  .sendbtn{flex:0 0 auto;width:48px;height:48px;border-radius:50%;border:none;background:var(--green);
+  /* Composer bar: dark Next pill | message input | round send button,
+     all inside one white rounded bar pinned above the keyboard. */
+  .composer{display:flex;gap:6px;align-items:center;background:#fff;
+    border:1.5px solid var(--line);border-radius:28px;padding:5px;margin-top:8px;}
+  .composer:focus-within{border-color:var(--green);}
+  .nextbtn{flex:0 0 auto;height:46px;padding:0 20px;border:none;border-radius:999px;
+    background:var(--ink);color:#fff;font-size:15px;font-weight:700;cursor:pointer;}
+  .nextbtn:disabled{opacity:.45;cursor:not-allowed;}
+  .composer textarea{flex:1;border:none;padding:11px 8px;min-width:0;
+    font-size:15.5px;font-family:inherit;resize:none;max-height:110px;background:transparent;}
+  .composer textarea:focus{outline:none;}
+  .composer textarea:disabled{color:var(--muted);}
+  .sendbtn{flex:0 0 auto;width:46px;height:46px;border-radius:50%;border:none;background:var(--green);
     color:#fff;font-size:19px;cursor:pointer;}
   .sendbtn:disabled{opacity:.45;cursor:not-allowed;}
-  .chat-actions{display:flex;gap:8px;padding-top:10px;}
-  .chat-actions .btn{flex:1;padding:12px 6px;font-size:14.5px;}
 
   .spinner{width:46px;height:46px;border-radius:50%;border:4px solid var(--green-soft);
     border-top-color:var(--green);margin:26px auto 16px;animation:spin 0.9s linear infinite;}
@@ -195,8 +253,9 @@
     <div class="card" id="friends-card">
       <div class="section-title">Your friends</div>
       <div id="friends-list"></div>
-      <p class="note" id="friends-empty" style="margin:0">No friends saved yet. During a chat, tap
-        “Stay in touch” — if the stranger agrees, they will appear here so you can chat again.</p>
+      <p class="note" id="friends-empty" style="margin:0">No friends saved yet. Chat with a stranger
+        for a while and a “Stay in touch” option will appear — if you both agree,
+        they will be saved here so you can chat again.</p>
       <div class="restore-row">
         <input id="restore-input" type="text" placeholder="Reconnect code (NS-XXXX-XXXX)" autocomplete="off">
         <button class="btn small secondary" id="btn-restore">Restore</button>
@@ -365,14 +424,14 @@
     <div id="chat-main" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
       <div class="messages" id="messages"></div>
       <div id="banner-slot"></div>
-      <div class="composer">
-        <textarea id="composer" rows="1" maxlength="1000" placeholder="Type a message…"></textarea>
-        <button class="sendbtn" id="btn-send" aria-label="Send">&#10148;</button>
+      <div class="reply-bar hidden" id="reply-bar">
+        <div class="rtext"><span class="rwho" id="reply-who"></span><span class="rsnip" id="reply-snip"></span></div>
+        <button class="rx" id="reply-cancel" aria-label="Cancel reply">&#10005;</button>
       </div>
-      <div class="chat-actions">
-        <button class="btn secondary" id="btn-stay">Stay in touch</button>
-        <button class="btn secondary" id="btn-next">Next</button>
-        <button class="btn danger" id="btn-end">End</button>
+      <div class="composer">
+        <button class="nextbtn" id="btn-next">Next</button>
+        <textarea id="composer" rows="1" maxlength="1000" placeholder="Type a message"></textarea>
+        <button class="sendbtn" id="btn-send" aria-label="Send">&#10148;</button>
       </div>
     </div>
   </section>
@@ -426,6 +485,15 @@ let searching = false;
 let currentPairId = null;      // set when chatting with a saved friend
 let currentVia = null;         // 'random' | 'friend' for the current chat
 let stayState = 'idle';        // idle | pending | linked
+let chatMsgCount = 0;          // messages exchanged in the current chat (both sides)
+let stayCardShown = false;     // stay-in-touch card already shown in this chat
+let stayCardDismissed = false; // user tapped "No thanks" in this chat
+const STAY_CARD_AFTER = 10;    // show the card once more than this many messages are exchanged
+let replayingHistory = false;  // suppress the stay card while replaying resumed history
+const REACTION_EMOJIS = ['❤️', '😆', '😮', '😢', '😡', '👍']; // tap-a-bubble picker (no "+" button)
+let msgStore = {};             // messageId -> {text, who, el, mine, theirs} for reactions/replies
+let replyTarget = null;        // {id, text, who} being replied to, or null
+let reactionBarFor = null;     // messageId the open reaction bar belongs to
 let presence = {};             // pairId -> online bool
 let typingStopTimer = null;    // sender: send typing-stop after idle
 let lastTypingSent = 0;        // sender: throttle typing notifications
@@ -439,9 +507,30 @@ const views = ['home', 'rules', 'terms', 'privacy', 'chat'];
 let lastView = 'home';
 function show(view) {
   views.forEach((v) => $('view-' + v).classList.toggle('hidden', v !== view));
+  // Chat is a fixed visible-viewport screen (see body.chat-open CSS);
+  // every other view is a normal scrolling page with the footer.
+  document.body.classList.toggle('chat-open', view === 'chat');
   if (view !== 'chat') lastView = view;
   window.scrollTo(0, 0);
+  if (view === 'chat') scrollMessages();
 }
+// Track the visible viewport height so the chat screen resizes when the
+// mobile keyboard opens/closes instead of the whole page shifting up.
+// (Chrome/Android also resizes the layout viewport thanks to
+// interactive-widget=resizes-content; iOS Safari needs visualViewport.)
+function syncViewportHeight() {
+  if (window.visualViewport) {
+    document.documentElement.style.setProperty('--vvh', window.visualViewport.height + 'px');
+  }
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    syncViewportHeight();
+    if (inChat) scrollMessages(); // keep the latest message in view above the keyboard
+  });
+  window.visualViewport.addEventListener('scroll', syncViewportHeight);
+}
+syncViewportHeight();
 function toast(text, durationMs) {
   const el = document.createElement('div');
   el.className = 'toast';
@@ -510,9 +599,15 @@ function handle(msg) {
       if (msg.state === 'idle' && (inChat || searching)) {
         // Reconnected after the server's grace period expired: the old
         // chat/search is gone.
+        const wasInChat = inChat;
         inChat = false; searching = false;
-        hideTyping(); clearBanner(); clearDraft(); updateComposer();
-        systemMsg('The connection was lost and the chat has ended.');
+        hideTyping(); clearBanner(); removeStayCard(); clearDraft(); updateComposer();
+        if (wasInChat) {
+          systemMsg('The connection was lost and the chat has ended.', false, true);
+          showChatOverCard();
+        } else {
+          show('home');
+        }
         setChatStatus('Chat ended');
       }
       break;
@@ -549,12 +644,17 @@ function handle(msg) {
       $('btn-next').classList.toggle('hidden', currentVia === 'friend' || !!currentPairId);
       stayState = currentPairId ? 'linked' : 'idle';
       show('chat');
+      chatMsgCount = 0;
+      stayCardShown = false;
+      stayCardDismissed = false;
       $('chat-searching').classList.add('hidden');
       $('chat-main').classList.remove('hidden');
       $('messages').innerHTML = '';
+      msgStore = {};
+      clearReply();
+      closeReactionBar();
       if (!msg.resumed) clearDraft();
       clearBanner();
-      updateStayButton();
       updateComposer();
       if (msg.via === 'friend') {
         const f = loadFriends().find((x) => x.pairId === currentPairId);
@@ -570,7 +670,13 @@ function handle(msg) {
             ? 'You are now chatting with a random Nawabian stranger.'
             : 'You are now chatting with a random stranger.');
       }
-      (msg.history || []).forEach((m) => addMsg(m.text, m.mine ? 'me' : 'them'));
+      // Replay without triggering the stay card mid-history; check once
+      // afterwards so the card lands at the end of the stream.
+      replayingHistory = true;
+      (msg.history || []).forEach((m) => addMsg(m.text, m.mine ? 'me' : 'them',
+        { id: m.id, quote: m.quote, reactions: m.reactions }));
+      replayingHistory = false;
+      maybeShowStayCard();
       setChatStatus('Connected');
       $('composer').focus();
       break;
@@ -578,8 +684,28 @@ function handle(msg) {
 
     case 'message':
       hideTyping();
-      addMsg(msg.text, 'them');
+      addMsg(msg.text, 'them', { id: msg.id, quote: msg.quote });
       break;
+
+    case 'message_id': {
+      // Server replaced the id we generated (invalid/duplicate): remap
+      // the bubble so reactions/replies point at the real id.
+      const rec = msg.clientId && msgStore[msg.clientId];
+      if (rec && msg.id) {
+        delete msgStore[msg.clientId];
+        msgStore[msg.id] = rec;
+        rec.el.dataset.msgId = msg.id;
+        if (replyTarget && replyTarget.id === msg.clientId) replyTarget.id = msg.id;
+        if (reactionBarFor === msg.clientId) reactionBarFor = msg.id;
+      }
+      break;
+    }
+
+    case 'reaction': {
+      const rec = msgStore[msg.messageId];
+      if (rec) { rec.theirs = msg.emoji || null; renderReactionBadge(rec); }
+      break;
+    }
 
     case 'typing':
       if (msg.isTyping) showTyping(); else hideTyping();
@@ -600,14 +726,13 @@ function handle(msg) {
       inChat = false;
       hideTyping();
       clearBanner();
+      removeStayCard();
       clearDraft();
       updateComposer();
       systemMsg(msg.reason === 'disconnected'
         ? 'The stranger disconnected.'
-        : 'The stranger left the chat.');
-      systemMsg(currentVia === 'friend' || currentPairId
-        ? 'Tap End to go back.'
-        : 'Tap Next to meet someone new, or End to go back.');
+        : 'Stranger left the chat.', false, true);
+      showChatOverCard();
       setChatStatus('Chat ended');
       break;
 
@@ -642,7 +767,7 @@ function handle(msg) {
 
     case 'stay_pending':
       stayState = 'pending';
-      updateStayButton();
+      removeStayCard();
       systemMsg('Stay-in-touch request sent. If the stranger agrees, you can chat again later.');
       break;
 
@@ -656,13 +781,12 @@ function handle(msg) {
 
     case 'stay_declined':
       stayState = 'idle';
-      updateStayButton();
       systemMsg('The stranger declined to stay in touch.');
       break;
 
     case 'stay_linked': {
       stayState = 'linked';
-      updateStayButton();
+      removeStayCard();
       // The partner is a friend now, even though this started as a
       // random chat: record the pairing and hide Next so the friend
       // chat can't be ended by accident (same as invited friend chats).
@@ -733,26 +857,201 @@ function updateComposer() {
   const active = inChat && wsReady;
   $('composer').disabled = !active;
   $('btn-send').disabled = !active;
+  $('btn-next').disabled = !inChat;
 }
 function clearDraft() {
   const box = $('composer');
   box.value = '';
   box.style.height = 'auto';
+  clearReply();
+  closeReactionBar();
 }
 function scrollMessages() {
   const box = $('messages');
   box.scrollTop = box.scrollHeight;
 }
-function addMsg(text, who) {
+function newMessageId() {
+  return crypto.randomUUID ? crypto.randomUUID()
+    : 'm-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+}
+// Label for a quoted message: "You" for my own, otherwise the stranger
+// (or the friend's nickname in a friend chat).
+function quoteWhoLabel(quotedMine) {
+  if (quotedMine) return 'You';
+  if (currentPairId) {
+    const f = loadFriends().find((x) => x.pairId === currentPairId);
+    if (f && f.nickname) return f.nickname;
+    return 'Friend';
+  }
+  return 'Stranger';
+}
+// opts: {id, quote:{id,text,mine}, reactions:{mine,theirs}}
+function addMsg(text, who, opts) {
+  opts = opts || {};
+  const id = opts.id || newMessageId();
+  if (msgStore[id]) return; // e.g. buffered copy of a history message
   const el = document.createElement('div');
   el.className = 'msg ' + who;
-  el.textContent = text; // textContent only — no HTML injection
+  el.dataset.msgId = id;
+  if (opts.quote) {
+    const q = document.createElement('div');
+    q.className = 'quote';
+    const qwho = document.createElement('span');
+    qwho.className = 'qwho';
+    qwho.textContent = quoteWhoLabel(opts.quote.mine);
+    q.appendChild(qwho);
+    q.appendChild(document.createTextNode(opts.quote.text));
+    el.appendChild(q);
+  }
+  const body = document.createElement('span');
+  body.textContent = text; // textContent only — no HTML injection
+  el.appendChild(body);
+  const rec = {
+    text, who, el,
+    mine: (opts.reactions && opts.reactions.mine) || null,
+    theirs: (opts.reactions && opts.reactions.theirs) || null,
+  };
+  msgStore[id] = rec;
+  renderReactionBadge(rec);
+  attachBubbleGestures(el, id);
   $('messages').appendChild(el);
   scrollMessages();
+  chatMsgCount++;
+  if (!replayingHistory) maybeShowStayCard();
 }
-function systemMsg(text, warn) {
+// One reaction per person; the badge shows both when both reacted.
+function renderReactionBadge(rec) {
+  const old = rec.el.querySelector('.reaction-badge');
+  if (old) old.remove();
+  const emojis = [rec.mine, rec.theirs].filter(Boolean);
+  rec.el.classList.toggle('has-reaction', emojis.length > 0);
+  if (!emojis.length) return;
+  const badge = document.createElement('span');
+  badge.className = 'reaction-badge';
+  badge.textContent = emojis.join(' ');
+  rec.el.appendChild(badge);
+}
+// ---------- reactions (tap a bubble) ----------
+function closeReactionBar() {
+  const bar = $('reaction-bar');
+  if (bar) bar.remove();
+  reactionBarFor = null;
+}
+function openReactionBar(id) {
+  const rec = msgStore[id];
+  if (!rec || !inChat) return;
+  if (reactionBarFor === id) { closeReactionBar(); return; }
+  closeReactionBar();
+  reactionBarFor = id;
+  const bar = document.createElement('div');
+  bar.className = 'reaction-bar';
+  bar.id = 'reaction-bar';
+  REACTION_EMOJIS.forEach((emoji) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = emoji;
+    if (rec.mine === emoji) btn.className = 'mine';
+    btn.setAttribute('aria-label', 'React ' + emoji);
+    btn.onclick = () => {
+      // Same emoji again removes my reaction; a different one replaces it.
+      rec.mine = rec.mine === emoji ? null : emoji;
+      renderReactionBadge(rec);
+      send({ type: 'reaction', messageId: id, emoji: rec.mine });
+      closeReactionBar();
+    };
+    bar.appendChild(btn);
+  });
+  document.body.appendChild(bar);
+  // Float above the bubble (below it if there is no room), clamped to
+  // the screen edges.
+  const r = rec.el.getBoundingClientRect();
+  const bw = bar.offsetWidth;
+  const bh = bar.offsetHeight;
+  let left = rec.who === 'me' ? r.right - bw : r.left;
+  left = Math.max(8, Math.min(left, window.innerWidth - bw - 8));
+  let top = r.top - bh - 8;
+  if (top < 8) top = r.bottom + 8;
+  bar.style.left = left + 'px';
+  bar.style.top = top + 'px';
+}
+// Tapping anywhere else closes the picker.
+document.addEventListener('pointerdown', (e) => {
+  if (!reactionBarFor) return;
+  if (e.target.closest && (e.target.closest('#reaction-bar') || e.target.closest('.msg'))) return;
+  closeReactionBar();
+});
+$('messages').addEventListener('scroll', closeReactionBar);
+window.addEventListener('resize', closeReactionBar);
+// ---------- swipe to reply ----------
+// Own message: swipe left. Stranger's message: swipe right. (Pointer
+// events cover touch and mouse alike; vertical movement is left to
+// native scrolling via touch-action:pan-y.) A short tap with no real
+// movement opens the reaction picker instead.
+const SWIPE_REPLY_PX = 56;
+function attachBubbleGestures(el, id) {
+  let startX = 0, startY = 0, dx = 0, dragging = false, swiped = false, startT = 0;
+  el.addEventListener('pointerdown', (e) => {
+    if (!inChat) return;
+    startX = e.clientX; startY = e.clientY; dx = 0;
+    dragging = true; swiped = false; startT = Date.now();
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const rec = msgStore[id];
+    if (!rec) return;
+    const moveX = e.clientX - startX;
+    const moveY = e.clientY - startY;
+    if (!swiped && Math.abs(moveY) > 24 && Math.abs(moveY) > Math.abs(moveX)) {
+      dragging = false; // vertical scroll wins
+      el.classList.remove('swiping');
+      el.style.transform = '';
+      return;
+    }
+    // Only the reply direction moves the bubble.
+    dx = rec.who === 'me' ? Math.min(0, moveX) : Math.max(0, moveX);
+    if (Math.abs(dx) > 6) {
+      swiped = true;
+      el.classList.add('swiping');
+      el.classList.remove('snapback');
+      el.style.transform = 'translateX(' + Math.max(-90, Math.min(90, dx)) + 'px)';
+    }
+  });
+  const finish = (cancelled) => {
+    if (!dragging) return;
+    dragging = false;
+    el.classList.remove('swiping');
+    el.classList.add('snapback');
+    el.style.transform = '';
+    if (cancelled) return;
+    if (swiped && Math.abs(dx) >= SWIPE_REPLY_PX) {
+      if (navigator.vibrate) navigator.vibrate(10);
+      startReply(id);
+    } else if (!swiped && Date.now() - startT < 500) {
+      openReactionBar(id); // tap
+    }
+  };
+  el.addEventListener('pointerup', () => finish(false));
+  el.addEventListener('pointercancel', () => finish(true));
+}
+function startReply(id) {
+  const rec = msgStore[id];
+  if (!rec || !inChat) return;
+  replyTarget = { id, text: rec.text, who: rec.who };
+  $('reply-who').textContent = 'Replying to ' + quoteWhoLabel(rec.who === 'me');
+  $('reply-snip').textContent = rec.text;
+  $('reply-bar').classList.remove('hidden');
+  closeReactionBar();
+  $('composer').focus();
+}
+function clearReply() {
+  replyTarget = null;
+  const bar = $('reply-bar');
+  if (bar) bar.classList.add('hidden');
+}
+$('reply-cancel').onclick = () => { clearReply(); $('composer').focus(); };
+function systemMsg(text, warn, left) {
   const el = document.createElement('div');
-  el.className = 'sys' + (warn ? ' warn' : '');
+  el.className = 'sys' + (warn ? ' warn' : '') + (left ? ' left' : '');
   el.textContent = text;
   $('messages').appendChild(el);
   scrollMessages();
@@ -813,11 +1112,78 @@ function clearBanner() {
   const b = $('chat-banner');
   if (b) b.remove();
 }
-function updateStayButton() {
-  const btn = $('btn-stay');
-  if (stayState === 'linked') { btn.textContent = 'Friends ✓'; btn.disabled = true; }
-  else if (stayState === 'pending') { btn.textContent = 'Request sent…'; btn.disabled = true; }
-  else { btn.textContent = 'Stay in touch'; btn.disabled = false; }
+// After more than STAY_CARD_AFTER messages have been exchanged in a
+// random chat, offer stay-in-touch once, as a card inside the message
+// stream. Never in friend chats, never twice in the same chat, and
+// "No thanks" dismisses it for the rest of this chat.
+function maybeShowStayCard() {
+  if (!inChat || stayCardShown || stayCardDismissed) return;
+  if (currentVia === 'friend' || currentPairId) return;
+  if (stayState !== 'idle') return;
+  if (chatMsgCount <= STAY_CARD_AFTER) return;
+  stayCardShown = true;
+  const card = document.createElement('div');
+  card.className = 'inline-card';
+  card.id = 'stay-card';
+  const h = document.createElement('h3');
+  h.textContent = '👋 Not strangers anymore?';
+  card.appendChild(h);
+  const row = document.createElement('div');
+  row.className = 'row';
+  const stayBtn = document.createElement('button');
+  stayBtn.className = 'btn';
+  stayBtn.textContent = 'Stay in touch';
+  stayBtn.onclick = () => {
+    if (inChat && stayState === 'idle') send({ type: 'stay_request' });
+    removeStayCard();
+  };
+  const noBtn = document.createElement('button');
+  noBtn.className = 'btn secondary';
+  noBtn.textContent = 'No thanks';
+  noBtn.onclick = () => { stayCardDismissed = true; removeStayCard(); };
+  row.appendChild(stayBtn);
+  row.appendChild(noBtn);
+  card.appendChild(row);
+  // Keep the typing indicator below the card if it is showing.
+  const typing = $('typing-el');
+  if (typing) $('messages').insertBefore(card, typing);
+  else $('messages').appendChild(card);
+  scrollMessages();
+}
+function removeStayCard() {
+  const card = $('stay-card');
+  if (card) card.remove();
+}
+// Partner left / disconnected: red "left" line (added by the caller)
+// followed by this card. Home returns to the landing page; New chat
+// searches again in the same pool. Friend chats get Home only — there
+// is no "next stranger" to find from a friend chat.
+function showChatOverCard() {
+  const old = $('chat-over-card');
+  if (old) old.remove();
+  const card = document.createElement('div');
+  card.className = 'inline-card';
+  card.id = 'chat-over-card';
+  const h = document.createElement('h3');
+  h.textContent = 'Chat over. Talk to someone new?';
+  card.appendChild(h);
+  const row = document.createElement('div');
+  row.className = 'row';
+  const homeBtn = document.createElement('button');
+  homeBtn.className = 'btn secondary';
+  homeBtn.textContent = 'Home';
+  homeBtn.onclick = () => show('home');
+  row.appendChild(homeBtn);
+  if (currentVia !== 'friend' && !currentPairId) {
+    const newBtn = document.createElement('button');
+    newBtn.className = 'btn';
+    newBtn.textContent = 'New chat';
+    newBtn.onclick = () => { clearDraft(); send({ type: 'find', pool }); };
+    row.appendChild(newBtn);
+  }
+  card.appendChild(row);
+  $('messages').appendChild(card);
+  scrollMessages();
 }
 
 // ---------- modal ----------
@@ -1022,13 +1388,26 @@ function sendMessage() {
   const box = $('composer');
   const text = box.value.trim();
   if (!text || !inChat) return;
-  send({ type: 'message', text });
-  addMsg(text, 'me');
+  const id = newMessageId();
+  const reply = replyTarget;
+  const payload = { type: 'message', text, id };
+  if (reply) payload.replyToId = reply.id;
+  send(payload);
+  addMsg(text, 'me', {
+    id,
+    quote: reply ? { id: reply.id, text: reply.text, mine: reply.who === 'me' } : undefined,
+  });
+  clearReply();
+  closeReactionBar();
   box.value = '';
   box.style.height = 'auto';
   stopTyping();
 }
 $('btn-send').onclick = sendMessage;
+// When the keyboard opens, keep the latest message visible above it.
+$('composer').addEventListener('focus', () => {
+  setTimeout(scrollMessages, 300);
+});
 $('composer').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
 });
@@ -1051,21 +1430,20 @@ $('composer').addEventListener('input', (e) => {
 $('btn-next').onclick = () => {
   if (currentVia === 'friend') return; // hidden in friend chats; belt & braces
   if (currentPairId) return; // became friends during this random chat
+  if (!inChat) return; // disabled after the partner left; card offers New chat
   clearBanner();
+  removeStayCard();
   clearDraft();
   inChat = false;
   updateComposer();
   $('messages').innerHTML = '';
-  send({ type: 'next' });
+  msgStore = {};
+  send({ type: 'next' }); // straight to searching for someone new
 };
-$('btn-end').onclick = () => { clearDraft(); send({ type: 'end' }); };
 $('btn-chat-back').onclick = () => {
   if (searching) send({ type: 'cancel_find' });
   else if (inChat) send({ type: 'end' });
   else show('home');
-};
-$('btn-stay').onclick = () => {
-  if (inChat && stayState === 'idle') send({ type: 'stay_request' });
 };
 $('btn-report').onclick = () => {
   if (!inChat) { toast('You are not in a chat right now.'); return; }
