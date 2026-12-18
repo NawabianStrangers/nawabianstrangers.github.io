@@ -177,6 +177,13 @@
   .msg.them{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px;}
   .msg.swiping{transition:none;}
   .msg.snapback{transition:transform .18s ease;}
+  /* Blocked by the server (contact details): shown to the sender only,
+     clearly marked not sent. The partner never receives it. */
+  .msg.blocked{opacity:.55;cursor:default;}
+  .msg.blocked .reply-btn{display:none !important;}
+  .msg .not-sent{display:block;font-size:11.5px;font-weight:700;margin-top:4px;
+    color:var(--danger-line);}
+  .msg.me .not-sent{color:#ffd9d4;}
   /* Quoted original inside a reply bubble */
   .msg .quote{background:rgba(20,60,45,.07);border-left:3px solid var(--green);
     border-radius:8px;padding:6px 9px;margin-bottom:7px;font-size:13px;line-height:1.4;
@@ -398,7 +405,7 @@
         <li><span class="tag">AGE 18+</span><p>You must be 18 or older to use Nawabian Strangers. If you are younger, please leave.</p></li>
         <li><span class="tag">RESPECT</span><p>Be kind. No harassment, threats, bullying or hate of any kind.</p></li>
         <li><span class="tag">CLEAN</span><p>Keep it clean. No sexual content — do not send it, and do not ask for it.</p></li>
-        <li><span class="tag">PRIVATE</span><p>Protect yourself. Do not share phone numbers, links or social media accounts.</p></li>
+        <li><span class="tag">PRIVATE</span><p>Protect yourself. Phone numbers, links and email addresses cannot be sent — messages containing them are blocked.</p></li>
         <li><span class="tag">NO SPAM</span><p>No advertising, scams or selling. Nothing illegal.</p></li>
         <li><span class="tag">REPORT</span><p>See someone breaking the rules? Report them. Our team reviews every report and may suspend or ban rule breakers.</p></li>
       </ul>
@@ -449,7 +456,7 @@
       <ul>
         <li>No harassment, threats, bullying, hate speech or discrimination.</li>
         <li>No sexual content of any kind, and no requesting it.</li>
-        <li>No sharing of personal contact details — phone numbers, links or social media handles.</li>
+        <li>No sharing of personal contact details — phone numbers, links, email addresses or social media handles. Messages containing a link, phone number or email address are blocked and not delivered.</li>
         <li>No spam, advertising, scams, or anything illegal.</li>
         <li>No attempts to identify, track or impersonate another user.</li>
         <li>No bots, automation or abuse of the matching system.</li>
@@ -952,6 +959,26 @@ function handle(msg) {
       systemMsg(msg.message, true);
       break;
 
+    case 'message_blocked': {
+      // Contact details (link / phone / email): the server did not
+      // deliver this message. Mark my bubble not sent, take it back
+      // out of the stay-in-touch message count, and say why.
+      const rec = msg.id ? msgStore[msg.id] : null;
+      if (rec && !rec.blocked) {
+        rec.blocked = true;
+        rec.el.classList.add('blocked');
+        const label = document.createElement('span');
+        label.className = 'not-sent';
+        label.textContent = 'Not sent — contact details are not allowed';
+        rec.el.appendChild(label);
+        if (rec.who === 'me' && myMsgCount > 0) myMsgCount--;
+        closeReactionBar();
+      }
+      systemMsg(msg.message || 'Message not sent: sharing links, phone numbers ' +
+        'or email addresses is not allowed here.', true);
+      break;
+    }
+
     case 'reported':
       inChat = false;
       clearDraft(); updateComposer();
@@ -1171,7 +1198,7 @@ function closeReactionBar() {
 }
 function openReactionBar(id) {
   const rec = msgStore[id];
-  if (!rec || !inChat) return;
+  if (!rec || rec.blocked || !inChat) return;
   if (reactionBarFor === id) { closeReactionBar(); return; }
   closeReactionBar();
   reactionBarFor = id;
@@ -1267,7 +1294,7 @@ function attachBubbleGestures(el, id) {
 }
 function startReply(id) {
   const rec = msgStore[id];
-  if (!rec || !inChat) return;
+  if (!rec || rec.blocked || !inChat) return;
   replyTarget = { id, text: rec.text, who: rec.who };
   $('reply-who').textContent = 'Replying to ' + quoteWhoLabel(rec.who === 'me');
   $('reply-snip').textContent = rec.text;
