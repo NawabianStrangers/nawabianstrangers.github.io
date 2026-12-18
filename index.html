@@ -638,10 +638,11 @@ let searching = false;
 let currentPairId = null;      // set when chatting with a saved friend
 let currentVia = null;         // 'random' | 'friend' for the current chat
 let stayState = 'idle';        // idle | pending | linked
-let chatMsgCount = 0;          // messages exchanged in the current chat (both sides)
+let myMsgCount = 0;            // messages I sent in the current chat
+let themMsgCount = 0;          // messages the stranger sent in the current chat
 let stayCardShown = false;     // stay-in-touch card already shown in this chat
 let stayCardDismissed = false; // user tapped "No thanks" in this chat
-const STAY_CARD_AFTER = 10;    // show the card once more than this many messages are exchanged
+const STAY_CARD_MIN_EACH = 15; // show the card only once EACH side has sent at least this many messages
 let replayingHistory = false;  // suppress the stay card while replaying resumed history
 const REACTION_EMOJIS = ['❤️', '😆', '😮', '😢', '😡', '👍']; // tap-a-bubble picker (no "+" button)
 let msgStore = {};             // messageId -> {text, who, el, mine, theirs} for reactions/replies
@@ -820,7 +821,8 @@ function handle(msg) {
       // via Next to find a new stranger is always an option.
       stayState = currentPairId ? 'linked' : 'idle';
       show('chat');
-      chatMsgCount = 0;
+      myMsgCount = 0;
+      themMsgCount = 0;
       stayCardShown = false;
       stayCardDismissed = false;
       $('chat-searching').classList.add('hidden');
@@ -1091,7 +1093,7 @@ function addMsg(text, who, opts) {
   attachBubbleGestures(el, id);
   $('messages').appendChild(el);
   scrollMessages();
-  chatMsgCount++;
+  if (who === 'me') myMsgCount++; else themMsgCount++;
   if (!replayingHistory) maybeShowStayCard();
 }
 // One reaction per person; the badge shows both when both reacted.
@@ -1287,15 +1289,18 @@ function clearBanner() {
   const b = $('chat-banner');
   if (b) b.remove();
 }
-// After more than STAY_CARD_AFTER messages have been exchanged in a
-// random chat, offer stay-in-touch once, as a card inside the message
-// stream. Never in friend chats, never twice in the same chat, and
-// "No thanks" dismisses it for the rest of this chat.
+// Once EACH side has sent at least STAY_CARD_MIN_EACH messages in a
+// random chat (so at least 30 total, 15 per person — reactions don't
+// count), offer stay-in-touch once, as a card inside the message
+// stream. Both sides see it at the same point: the moment the second
+// person reaches the minimum, each browser's two counters are both
+// at/over it. Never in friend chats, never twice in the same chat,
+// and "No thanks" dismisses it for the rest of this chat.
 function maybeShowStayCard() {
   if (!inChat || stayCardShown || stayCardDismissed) return;
   if (currentVia === 'friend' || currentPairId) return;
   if (stayState !== 'idle') return;
-  if (chatMsgCount <= STAY_CARD_AFTER) return;
+  if (myMsgCount < STAY_CARD_MIN_EACH || themMsgCount < STAY_CARD_MIN_EACH) return;
   stayCardShown = true;
   const card = document.createElement('div');
   card.className = 'inline-card stay-card';
