@@ -10,6 +10,23 @@
     --green:#0e7a5f; --green-dark:#0a5c47; --green-soft:#e3f2ec;
     --ink:#14201b; --muted:#5b6b64; --card:#ffffff; --line:#dce8e1;
     --bg:#eef5f1; --danger:#b3261e; --radius:16px;
+    --dot:#cfe0d6; --doc-ink:#2c3a34;
+    --warn-ink:#9a6a00; --warn-bg:#fff7e0; --warn-line:#f0dfae;
+    --danger-line:#f0c9c6; --shadow:rgba(20,60,45,.05);
+    color-scheme:light;
+  }
+  /* Night mode: dark green-black background, dark cards, light text,
+     same green accents (matching the reference site's dark look).
+     Toggled by the sun/moon button in the home header; the choice is
+     saved in localStorage (ns_theme). Default is day/light. */
+  html[data-theme="dark"]{
+    --green:#12a37c; --green-dark:#3ecf9f; --green-soft:#17362b;
+    --ink:#e8f2ed; --muted:#9db4aa; --card:#13211c; --line:#24382f;
+    --bg:#0b1512; --danger:#ff8a80;
+    --dot:#1a2c24; --doc-ink:#cfe0d6;
+    --warn-ink:#f2c94c; --warn-bg:#2c2410; --warn-line:#57471a;
+    --danger-line:#5c2b28; --shadow:rgba(0,0,0,.35);
+    color-scheme:dark;
   }
   *{box-sizing:border-box; margin:0; padding:0;}
   /* No fixed height on html/body: the page must grow with its content.
@@ -18,7 +35,7 @@
   body{
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
     background:var(--bg);
-    background-image:radial-gradient(#cfe0d6 1px, transparent 1px);
+    background-image:radial-gradient(var(--dot) 1px, transparent 1px);
     background-size:22px 22px;
     color:var(--ink);
     display:flex; flex-direction:column; min-height:100dvh;
@@ -50,10 +67,19 @@
   .online-line .odot{width:8px;height:8px;border-radius:50%;background:#22b573;flex:0 0 auto;}
   .brand .online-line{margin-top:1px;}
   .backbtn{border:none;background:none;font-size:22px;cursor:pointer;color:var(--ink);padding:4px 8px 4px 0;}
+  /* Day/night toggle, top-right of the home header. Drawn SVG icons
+     (not emoji): the moon shows in night/dark mode, the sun in day mode. */
+  .theme-toggle{margin-left:auto;flex:0 0 auto;width:42px;height:42px;border-radius:12px;
+    border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .theme-toggle:hover{border-color:var(--green);color:var(--green-dark);}
+  .theme-toggle svg{width:21px;height:21px;display:none;}
+  html[data-theme="dark"] .theme-toggle .icon-moon{display:block;}
+  html:not([data-theme="dark"]) .theme-toggle .icon-sun{display:block;}
   .pagetitle{font-size:22px;font-weight:800;letter-spacing:-.02em;}
 
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:18px;box-shadow:0 2px 10px rgba(20,60,45,.05);margin-bottom:14px;}
+    padding:18px;box-shadow:0 2px 10px var(--shadow);margin-bottom:14px;}
   h1.hero{font-size:30px;line-height:1.15;letter-spacing:-.02em;margin:10px 0 10px;}
   .lead{color:var(--muted);font-size:15.5px;line-height:1.55;}
   .features{list-style:none;margin-top:14px;display:grid;gap:10px;}
@@ -66,9 +92,9 @@
     transition:background .15s, opacity .15s;text-align:center;}
   .btn:hover{background:var(--green-dark);}
   .btn:disabled{opacity:.45;cursor:not-allowed;}
-  .btn.secondary{background:#fff;color:var(--ink);border:1.5px solid var(--line);}
-  .btn.secondary:hover{border-color:var(--green);color:var(--green-dark);background:#fff;}
-  .btn.danger{background:#fff;color:var(--danger);border:1.5px solid #f0c9c6;}
+  .btn.secondary{background:var(--card);color:var(--ink);border:1.5px solid var(--line);}
+  .btn.secondary:hover{border-color:var(--green);color:var(--green-dark);background:var(--card);}
+  .btn.danger{background:var(--card);color:var(--danger);border:1.5px solid var(--danger-line);}
   .btn.small{width:auto;padding:9px 16px;font-size:14px;display:inline-block;}
 
   .rules{list-style:none;}
@@ -82,7 +108,7 @@
 
   .pool-label{font-weight:700;font-size:15px;margin-bottom:12px;}
   .pool-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-  .pool-opt{border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:15px 10px;
+  .pool-opt{border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:15px 10px;
     font-size:15px;font-weight:700;cursor:pointer;text-align:center;color:var(--ink);}
   .pool-opt .sub{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:3px;}
   .pool-opt.selected{border-color:var(--green);background:var(--green-soft);color:var(--green-dark);}
@@ -93,7 +119,7 @@
 
   .doc h2{font-size:17px;margin:16px 0 6px;}
   .doc h2:first-child{margin-top:0;}
-  .doc p,.doc li{font-size:14.5px;line-height:1.6;color:#2c3a34;}
+  .doc p,.doc li{font-size:14.5px;line-height:1.6;color:var(--doc-ink);}
   .doc ul{margin:6px 0 6px 18px;}
   .doc .updated{color:var(--muted);font-size:13px;margin-bottom:10px;}
 
@@ -105,13 +131,13 @@
   .avatar{width:40px;height:40px;border-radius:50%;background:var(--green-soft);color:var(--green-dark);
     display:flex;align-items:center;justify-content:center;font-weight:800;position:relative;flex:0 0 auto;}
   .presence{position:absolute;right:0;bottom:0;width:11px;height:11px;border-radius:50%;
-    background:#b9c6bf;border:2px solid #fff;}
+    background:#b9c6bf;border:2px solid var(--card);}
   .presence.on{background:#22b573;}
   .friend .meta{flex:1 1 140px;min-width:0;}
   .friend .name{font-weight:700;font-size:15px;overflow-wrap:anywhere;}
   .friend .status{font-size:12.5px;color:var(--muted);}
   .friend .actions{display:flex;gap:6px;flex-wrap:wrap;}
-  .iconbtn{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;
+  .iconbtn{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;
     font-size:13px;font-weight:700;cursor:pointer;color:var(--ink);}
   .iconbtn:hover{border-color:var(--green);color:var(--green-dark);}
   .iconbtn:disabled{opacity:.45;cursor:not-allowed;}
@@ -124,7 +150,7 @@
   }
   .restore-row{display:flex;gap:8px;margin-top:12px;}
   .restore-row input{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;
-    font-size:14px;text-transform:uppercase;min-width:0;}
+    font-size:14px;text-transform:uppercase;min-width:0;background:var(--card);color:var(--ink);}
   .restore-row input:focus{outline:none;border-color:var(--green);}
 
   /* chat */
@@ -142,7 +168,7 @@
     touch-action:pan-y;user-select:none;-webkit-user-select:none;
     -webkit-tap-highlight-color:transparent;cursor:pointer;}
   .msg.me{align-self:flex-end;background:var(--green);color:#fff;border-bottom-right-radius:6px;}
-  .msg.them{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:6px;}
+  .msg.them{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px;}
   .msg.swiping{transition:none;}
   .msg.snapback{transition:transform .18s ease;}
   /* Quoted original inside a reply bubble */
@@ -154,13 +180,13 @@
   .msg.them .quote .qwho{color:var(--green-dark);}
   /* Reaction badge overlapping the bubble's bottom corner */
   .msg.has-reaction{margin-bottom:11px;}
-  .msg .reaction-badge{position:absolute;bottom:-11px;background:#fff;border:1px solid var(--line);
+  .msg .reaction-badge{position:absolute;bottom:-11px;background:var(--card);border:1px solid var(--line);
     border-radius:999px;padding:1px 6px;font-size:12.5px;line-height:1.35;
     box-shadow:0 2px 6px rgba(20,60,45,.14);white-space:nowrap;}
   .msg.me .reaction-badge{right:8px;}
   .msg.them .reaction-badge{left:8px;}
   /* Floating reaction picker (tap a bubble) */
-  .reaction-bar{position:fixed;z-index:55;display:flex;gap:2px;background:#fff;
+  .reaction-bar{position:fixed;z-index:55;display:flex;gap:2px;background:var(--card);
     border:1px solid var(--line);border-radius:999px;padding:5px 7px;
     box-shadow:0 8px 24px rgba(20,60,45,.22);}
   .reaction-bar button{border:none;background:none;font-size:25px;line-height:1.15;
@@ -168,7 +194,7 @@
   .reaction-bar button:active{transform:scale(1.2);}
   .reaction-bar button.mine{background:var(--green-soft);}
   /* Reply preview above the composer */
-  .reply-bar{display:flex;align-items:center;gap:10px;background:#fff;
+  .reply-bar{display:flex;align-items:center;gap:10px;background:var(--card);
     border:1.5px solid var(--line);border-left:4px solid var(--green);
     border-radius:12px;padding:8px 8px 8px 12px;margin-top:8px;}
   .reply-bar .rtext{flex:1;min-width:0;font-size:13.5px;line-height:1.4;}
@@ -177,28 +203,33 @@
   .reply-bar .rx{flex:0 0 auto;border:none;background:var(--green-soft);color:var(--green-dark);
     width:30px;height:30px;border-radius:50%;font-size:15px;font-weight:700;cursor:pointer;}
   .sys{align-self:center;color:var(--muted);font-size:13px;text-align:center;padding:4px 10px;line-height:1.5;}
-  .sys.warn{color:#9a6a00;background:#fff7e0;border:1px solid #f0dfae;border-radius:10px;}
+  .sys.warn{color:var(--warn-ink);background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:10px;}
   .sys.left{color:var(--danger);font-weight:600;font-size:14px;}
   /* In-chat cards (stay-in-touch prompt, chat-over) */
-  .inline-card{align-self:center;width:min(100%,380px);background:#fff;border:1px solid var(--line);
-    border-radius:18px;padding:16px;margin:6px 0;box-shadow:0 2px 10px rgba(20,60,45,.06);text-align:center;}
+  .inline-card{align-self:center;width:min(100%,380px);background:var(--card);border:1px solid var(--line);
+    border-radius:18px;padding:16px;margin:6px 0;box-shadow:0 2px 10px var(--shadow);text-align:center;}
   .inline-card h3{font-size:16px;font-weight:800;margin-bottom:12px;}
   .inline-card .row{display:flex;gap:8px;}
   .inline-card .row .btn{flex:1;padding:12px 8px;font-size:14.5px;}
+  /* Stay-in-touch prompt: compact, like the reference — narrower than
+     the chat column, small title, small pill buttons side by side. */
+  .inline-card.stay-card{width:min(86%,300px);padding:12px 14px;border-radius:16px;}
+  .inline-card.stay-card h3{font-size:14.5px;margin-bottom:9px;}
+  .inline-card.stay-card .row .btn{padding:8px 6px;font-size:13.5px;}
   .typing{align-self:flex-start;color:var(--muted);font-size:13px;font-style:italic;padding:2px 6px;}
-  .banner{background:#fff;border:1.5px solid var(--green);border-radius:14px;padding:14px;margin-bottom:10px;}
+  .banner{background:var(--card);border:1.5px solid var(--green);border-radius:14px;padding:14px;margin-bottom:10px;}
   .banner p{font-size:14.5px;line-height:1.5;margin-bottom:10px;}
   .banner .row{display:flex;gap:8px;}
   .banner .row .btn{flex:1;padding:11px;font-size:14.5px;}
   /* Composer bar: dark Next pill | message input | round send button,
      all inside one white rounded bar pinned above the keyboard. */
-  .composer{display:flex;gap:6px;align-items:center;background:#fff;
+  .composer{display:flex;gap:6px;align-items:center;background:var(--card);
     border:1.5px solid var(--line);border-radius:28px;padding:5px;margin-top:8px;}
   .composer:focus-within{border-color:var(--green);}
   .nextbtn{flex:0 0 auto;height:46px;padding:0 20px;border:none;border-radius:999px;
-    background:var(--ink);color:#fff;font-size:15px;font-weight:700;cursor:pointer;}
+    background:var(--ink);color:var(--bg);font-size:15px;font-weight:700;cursor:pointer;}
   .nextbtn:disabled{opacity:.45;cursor:not-allowed;}
-  .composer textarea{flex:1;border:none;padding:11px 8px;min-width:0;
+  .composer textarea{flex:1;border:none;padding:11px 8px;min-width:0;color:var(--ink);
     font-size:15.5px;font-family:inherit;resize:none;max-height:110px;background:transparent;}
   .composer textarea:focus{outline:none;}
   .composer textarea:disabled{color:var(--muted);}
@@ -224,19 +255,57 @@
   footer .footer-credit{margin-top:0;font-size:12px;letter-spacing:.02em;}
   footer .footer-credit strong{color:var(--green-dark);font-weight:700;}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);
-    color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;
+    color:var(--bg);padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;
     box-shadow:0 6px 20px rgba(0,0,0,.2);z-index:50;max-width:90vw;text-align:center;}
 
   .modal-bg{position:fixed;inset:0;background:rgba(16,32,25,.45);display:flex;
     align-items:center;justify-content:center;padding:20px;z-index:60;}
-  .modal{background:#fff;border-radius:var(--radius);padding:20px;width:100%;max-width:400px;}
+  .modal{background:var(--card);border-radius:var(--radius);padding:20px;width:100%;max-width:400px;}
   .modal h3{font-size:17px;margin-bottom:8px;}
   .modal p{font-size:14px;color:var(--muted);line-height:1.55;margin-bottom:14px;}
   .modal input{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;
-    font-size:15px;margin-bottom:14px;}
+    font-size:15px;margin-bottom:14px;background:var(--card);color:var(--ink);}
   .modal input:focus{outline:none;border-color:var(--green);}
   .modal .row{display:flex;gap:8px;}
   .modal .row .btn{flex:1;padding:12px;font-size:14.5px;}
+
+  /* Ban / suspension page (shown instead of the site while banned) */
+  .ban-wrap{text-align:center;padding-top:8px;}
+  .ban-circles{display:flex;align-items:center;justify-content:center;gap:26px;margin:14px 0 10px;}
+  .ban-circles .circle{width:54px;height:54px;border-radius:50%;}
+  .ban-circles .circle.green{background:var(--green);}
+  .ban-circles .circle.red{background:#e5484d;}
+  .ban-circles .dash{width:0;height:54px;border-left:2px dashed var(--muted);transform:rotate(18deg);}
+  .ban-brand{color:var(--muted);font-weight:700;font-size:14px;margin-bottom:8px;}
+  .ban-title{font-size:27px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px;}
+  .ban-sub{color:var(--muted);font-size:15.5px;line-height:1.55;max-width:420px;margin:0 auto 16px;}
+  .ban-reason{text-align:left;background:var(--warn-bg);border:1px solid var(--warn-line);
+    border-radius:var(--radius);padding:16px;margin-bottom:14px;}
+  .ban-reason .label{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--muted);margin-bottom:6px;}
+  .ban-reason .reason-title{font-size:17px;font-weight:800;color:var(--danger);margin-bottom:6px;}
+  .ban-reason p{font-size:14.5px;line-height:1.55;}
+  .ban-reason .words{margin-top:10px;}
+  .ban-reason mark{background:#f7e017;color:#14201b;padding:1px 7px;border-radius:5px;
+    font-weight:700;margin-right:5px;display:inline-block;margin-bottom:4px;}
+  .ban-reason .warn-next{margin-top:10px;color:var(--danger);font-weight:600;}
+  .countdown{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;}
+  .countdown .cell{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 4px;}
+  .countdown .num{font-size:26px;font-weight:800;letter-spacing:.02em;}
+  .countdown .unit{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--muted);margin-top:2px;}
+  .ban-opens{color:var(--muted);font-size:14.5px;margin-bottom:14px;}
+  .ban-opens strong{color:var(--ink);}
+  .ban-id-box{border:1.5px dashed var(--line);border-radius:var(--radius);padding:14px;margin-bottom:14px;}
+  .ban-id-box .label{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--muted);}
+  .ban-id-box .ban-id{font-size:24px;font-weight:800;letter-spacing:.06em;margin:4px 0;}
+  .ban-id-box p{color:var(--muted);font-size:13px;line-height:1.5;}
+  .ban-appeal{text-align:left;margin-top:14px;}
+  .ban-appeal textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;
+    padding:12px;font-size:15px;font-family:inherit;resize:vertical;min-height:84px;
+    background:var(--card);color:var(--ink);margin-bottom:10px;}
+  .ban-appeal textarea:focus{outline:none;border-color:var(--green);}
+  .ban-status{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;margin-top:14px;font-size:14.5px;line-height:1.55;}
+  .ban-status .btn{margin-top:12px;}
 </style>
 </head>
 <body>
@@ -248,6 +317,10 @@
       <div class="logo">NS</div>
       <div class="brand">Nawabian Strangers<small>Anonymous stranger chat</small>
         <span class="online-line hidden" id="home-online"><span class="odot"></span><span class="online-count"></span>&nbsp;online</span></div>
+      <button class="theme-toggle" id="btn-theme" type="button" aria-label="Toggle day / night mode">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
     </header>
 
     <div class="card">
@@ -355,7 +428,9 @@
       <p>Messages containing sexual or abusive language are automatically flagged:
         the sender is warned, and the message is saved for admin review. Repeated
         violations lead to an automatic ban, and the admin may also ban you after
-        reviewing flagged messages.</p>
+        reviewing flagged messages. If you are suspended or banned, the ban page
+        explains why and lets you appeal once; our team reviews appeals in the
+        admin panel.</p>
       <h2>5. Stay in touch</h2>
       <p>If both people in a chat agree, they can save each other as anonymous
         friends and chat again later. This is always mutual — nobody can add you
@@ -451,9 +526,60 @@
       </div>
     </div>
   </section>
+
+  <!-- ============ BANNED / SUSPENDED ============ -->
+  <section id="view-ban" class="hidden">
+    <div class="ban-wrap">
+      <div class="ban-circles" aria-hidden="true">
+        <span class="circle green"></span><span class="dash"></span><span class="circle red"></span>
+      </div>
+      <div class="ban-brand">Nawabian Strangers</div>
+      <h1 class="ban-title">You can't chat right now</h1>
+      <p class="ban-sub" id="ban-sub">This device was banned for breaking the community rules.</p>
+
+      <div class="ban-reason">
+        <div class="label" id="ban-reason-label">WHY YOU WERE BANNED</div>
+        <div class="reason-title" id="ban-reason-title">Breaking the community rules</div>
+        <p id="ban-reason-text"></p>
+        <div class="words hidden" id="ban-words">
+          <div class="label">WORDS YOU USED THAT BROKE THE RULES</div>
+          <div id="ban-words-list"></div>
+        </div>
+        <p class="warn-next">Warning: if it happens again, the next ban is longer and can be forever.</p>
+      </div>
+
+      <div id="ban-countdown">
+        <div class="countdown" aria-label="Time remaining">
+          <div class="cell"><div class="num" id="cd-days">00</div><div class="unit">DAYS</div></div>
+          <div class="cell"><div class="num" id="cd-hours">00</div><div class="unit">HOURS</div></div>
+          <div class="cell"><div class="num" id="cd-min">00</div><div class="unit">MIN</div></div>
+          <div class="cell"><div class="num" id="cd-sec">00</div><div class="unit">SEC</div></div>
+        </div>
+        <p class="ban-opens" id="ban-opens"></p>
+      </div>
+      <p class="ban-opens hidden" id="ban-permanent">This ban is <strong>permanent</strong> — chat will not reopen on its own. You can appeal below.</p>
+
+      <div class="ban-id-box">
+        <div class="label">YOUR BAN ID</div>
+        <div class="ban-id" id="ban-id">B-XXXX-XXXX</div>
+        <p>It is sent with your appeal automatically. No need to email us.</p>
+      </div>
+
+      <button class="btn secondary" id="btn-ban-rules" type="button">Read the community rules</button>
+
+      <div class="ban-appeal" id="ban-appeal-form">
+        <div class="pool-label">Appeal this decision</div>
+        <textarea id="appeal-text" maxlength="1000"
+          placeholder="Tell us why you think this ban should be lifted…"></textarea>
+        <button class="btn" id="btn-appeal" type="button">Send appeal</button>
+        <p class="note" id="appeal-error" style="margin-top:8px"></p>
+      </div>
+      <div class="ban-status hidden" id="ban-appeal-status"></div>
+    </div>
+  </section>
 </div>
 
-<footer>
+<footer id="site-footer">
   <p class="footer-safety">Feeling low or unsafe? Talk to <strong>Kaan Pete Roi</strong> — free,<br>
     confidential: <a class="nowrap" href="tel:+8809612119911">09612-119911</a>
     Emergency: <a class="nowrap" href="tel:999">999</a></p>
@@ -492,6 +618,17 @@ function loadFriends() {
 }
 function saveFriends(list) { localStorage.setItem(LS_FRIENDS, JSON.stringify(list)); }
 
+// ---------- day / night mode ----------
+// Saved choice wins; default is day/light. The toggle icon reflects the
+// current mode: moon in night/dark mode, sun in day mode (CSS shows the
+// matching drawn SVG — no emoji).
+const LS_THEME = 'ns_theme';
+function applyTheme(theme) {
+  if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  else document.documentElement.removeAttribute('data-theme');
+}
+applyTheme(localStorage.getItem(LS_THEME) === 'dark' ? 'dark' : 'light');
+
 // ---------- state ----------
 let ws = null;
 let wsReady = false;
@@ -517,16 +654,22 @@ let typingHideTimer = null;    // receiver: auto-hide typing indicator
 let reconnectTimer = null;
 let reconnectDelay = 1000;     // backoff, doubles up to 15s, reset on open
 let stopped = false;           // banned or replaced by another tab: no reconnect
+let banInfo = null;            // enforcement data while the ban page is shown
+let banCountdownTimer = null;  // 1s ticker for the ban page countdown
 
 const $ = (id) => document.getElementById(id);
-const views = ['home', 'rules', 'terms', 'privacy', 'chat'];
-let lastView = 'home';
+const views = ['home', 'rules', 'terms', 'privacy', 'chat', 'ban'];
+let currentView = 'home';
+let prevView = 'home';
 function show(view) {
+  if (view !== currentView) { prevView = currentView; currentView = view; }
   views.forEach((v) => $('view-' + v).classList.toggle('hidden', v !== view));
   // Chat is a fixed visible-viewport screen (see body.chat-open CSS);
-  // every other view is a normal scrolling page with the footer.
+  // every other view is a normal scrolling page.
   document.body.classList.toggle('chat-open', view === 'chat');
-  if (view !== 'chat') lastView = view;
+  // The footer block shows ONLY on the home page — not on rules, chat,
+  // terms, privacy or the ban page.
+  $('site-footer').classList.toggle('hidden', view !== 'home');
   window.scrollTo(0, 0);
   if (view === 'chat') scrollMessages();
 }
@@ -781,22 +924,21 @@ function handle(msg) {
       break;
 
     case 'banned':
+    case 'suspended':
+      // Full ban page (reason, countdown, Ban ID, appeal) instead of
+      // chat access, whenever a banned/suspended device connects.
       inChat = false; searching = false;
       clearDraft(); updateComposer();
-      alert('You have been banned from Nawabian Strangers for breaking the rules.');
-      show('home');
+      showBanPage(msg.enforcement || {
+        kind: msg.type === 'banned' ? 'ban' : 'suspension',
+        banId: null, reasonTitle: 'Breaking the community rules',
+        reasonText: msg.type === 'banned'
+          ? 'This device was banned for breaking the community rules.'
+          : 'This device was suspended for breaking the community rules.',
+        words: [], until: msg.until || null,
+        permanent: msg.type === 'banned', appealStatus: null,
+      });
       break;
-
-    case 'suspended': {
-      inChat = false; searching = false;
-      clearDraft(); updateComposer();
-      const until = msg.until ? new Date(msg.until) : null;
-      alert('You are suspended from Nawabian Strangers for breaking the rules.' +
-        (until ? ' You can chat again after ' +
-          until.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '.' : ''));
-      show('home');
-      break;
-    }
 
     case 'stay_pending':
       stayState = 'pending';
@@ -1156,7 +1298,7 @@ function maybeShowStayCard() {
   if (chatMsgCount <= STAY_CARD_AFTER) return;
   stayCardShown = true;
   const card = document.createElement('div');
-  card.className = 'inline-card';
+  card.className = 'inline-card stay-card';
   card.id = 'stay-card';
   const h = document.createElement('h3');
   h.textContent = '👋 Not strangers anymore?';
@@ -1375,7 +1517,7 @@ function renderFriends() {
 // ---------- wiring ----------
 $('btn-start').onclick = () => show('rules');
 document.querySelectorAll('[data-back]').forEach((b) => {
-  b.onclick = () => show(lastView === 'rules' || lastView === 'home' ? 'home' : lastView);
+  b.onclick = () => show(banInfo ? 'ban' : prevView);
 });
 document.querySelectorAll('[data-doc]').forEach((a) => {
   a.onclick = (e) => { e.preventDefault(); show(a.dataset.doc); };
@@ -1493,6 +1635,130 @@ $('btn-restore').onclick = () => {
   if (!code) { toast('Enter a reconnect code first.'); return; }
   if (!wsReady) { toast('Still connecting — try again in a moment.'); return; }
   send({ type: 'restore', code, clientId: getClientId() });
+};
+
+// ---------- ban / suspension page ----------
+function fmtBanDate(ts) {
+  return new Date(ts).toLocaleString([], {
+    weekday: 'short', day: 'numeric', month: 'short',
+    hour: 'numeric', minute: '2-digit',
+  });
+}
+function updateBanCountdown() {
+  if (!banInfo || !banInfo.until) return;
+  let diff = Math.max(0, banInfo.until - Date.now());
+  const days = Math.floor(diff / 86400000); diff -= days * 86400000;
+  const hours = Math.floor(diff / 3600000); diff -= hours * 3600000;
+  const min = Math.floor(diff / 60000); diff -= min * 60000;
+  const sec = Math.floor(diff / 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  $('cd-days').textContent = pad(days);
+  $('cd-hours').textContent = pad(hours);
+  $('cd-min').textContent = pad(min);
+  $('cd-sec').textContent = pad(sec);
+  if (banInfo.until <= Date.now()) {
+    // Suspension over: reconnect and return to the site.
+    clearInterval(banCountdownTimer);
+    banInfo = null;
+    stopped = false;
+    connect();
+    show('home');
+    toast('Your suspension has ended. Welcome back!');
+  }
+}
+function showBanPage(info) {
+  banInfo = info;
+  const suspended = info.kind === 'suspension';
+  $('ban-sub').textContent = suspended
+    ? 'This device was suspended for breaking the community rules.'
+    : 'This device was banned for breaking the community rules.';
+  $('ban-reason-label').textContent = suspended ? 'WHY YOU WERE SUSPENDED' : 'WHY YOU WERE BANNED';
+  $('ban-reason-title').textContent = info.reasonTitle || 'Breaking the community rules';
+  $('ban-reason-text').textContent = info.reasonText || '';
+  const words = info.words || [];
+  $('ban-words').classList.toggle('hidden', words.length === 0);
+  const wordsList = $('ban-words-list');
+  wordsList.innerHTML = '';
+  words.forEach((w) => {
+    const mark = document.createElement('mark');
+    mark.textContent = w;
+    wordsList.appendChild(mark);
+  });
+  $('ban-id').textContent = info.banId || '—';
+  const permanent = !!info.permanent || !info.until;
+  $('ban-countdown').classList.toggle('hidden', permanent);
+  $('ban-permanent').classList.toggle('hidden', !permanent);
+  clearInterval(banCountdownTimer);
+  if (!permanent) {
+    $('ban-opens').innerHTML = 'Chat opens again on <strong></strong>';
+    $('ban-opens').querySelector('strong').textContent = fmtBanDate(info.until);
+    updateBanCountdown();
+    banCountdownTimer = setInterval(updateBanCountdown, 1000);
+  }
+  // Appeal state: form only if no appeal exists for this ban yet.
+  const statusBox = $('ban-appeal-status');
+  const form = $('ban-appeal-form');
+  $('appeal-error').textContent = '';
+  if (info.appealStatus === 'pending') {
+    form.classList.add('hidden');
+    statusBox.classList.remove('hidden');
+    statusBox.textContent = 'Your appeal was sent. We will look at it soon. ' +
+      'Come back to this page to see the answer.';
+  } else if (info.appealStatus === 'appeal rejected') {
+    form.classList.add('hidden');
+    statusBox.classList.remove('hidden');
+    statusBox.textContent = 'Your appeal was reviewed and rejected. ' +
+      (permanent ? 'This ban stays in place.'
+        : 'Chat opens again on ' + fmtBanDate(info.until) + '.');
+  } else if (info.appealStatus === 'appeal accepted') {
+    form.classList.add('hidden');
+    statusBox.classList.remove('hidden');
+    statusBox.textContent = 'Your appeal was accepted. Reload the page to chat again.';
+  } else {
+    form.classList.remove('hidden');
+    statusBox.classList.add('hidden');
+  }
+  show('ban');
+}
+$('btn-ban-rules').onclick = () => show('rules');
+$('btn-appeal').onclick = async () => {
+  if (!banInfo || !banInfo.banId) return;
+  const text = $('appeal-text').value.trim();
+  if (!text) { $('appeal-error').textContent = 'Write a short appeal first.'; return; }
+  $('btn-appeal').disabled = true;
+  $('appeal-error').textContent = '';
+  try {
+    // The socket is closed while banned, so the appeal goes over HTTP
+    // to the same backend (wss:// -> https://).
+    const httpBase = BACKEND_URL.replace(/^ws/, 'http');
+    const res = await fetch(httpBase + '/appeal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientId: getClientId(), banId: banInfo.banId, text }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      banInfo.appealStatus = 'pending';
+      showBanPage(banInfo);
+    } else if (res.status === 409) {
+      banInfo.appealStatus = data.status || 'pending';
+      showBanPage(banInfo);
+    } else {
+      $('appeal-error').textContent = 'Could not send the appeal. Please try again.';
+    }
+  } catch {
+    $('appeal-error').textContent =
+      'Could not reach the server (it may be waking up). Please try again in a minute.';
+  } finally {
+    $('btn-appeal').disabled = false;
+  }
+};
+
+// ---------- theme toggle wiring ----------
+$('btn-theme').onclick = () => {
+  const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+  applyTheme(dark ? 'dark' : 'light');
+  localStorage.setItem(LS_THEME, dark ? 'dark' : 'light');
 };
 
 // ---------- boot ----------
