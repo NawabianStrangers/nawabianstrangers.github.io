@@ -179,7 +179,7 @@
         <li><span class="dot">1</span><span><strong>Fully anonymous.</strong> Nobody sees your name, photo or account.</span></li>
         <li><span class="dot">2</span><span><strong>Only Nawabian or Worldwide.</strong> Meet people from the Nawabian community, or anyone, anywhere.</span></li>
         <li><span class="dot">3</span><span><strong>Stay in touch.</strong> If you both agree, save each other as anonymous friends and chat again later.</span></li>
-        <li><span class="dot">4</span><span><strong>Safe by design.</strong> Clear rules, a report button, and rule breakers get banned.</span></li>
+        <li><span class="dot">4</span><span><strong>Safe by design.</strong> Clear rules, a report button, and reports are reviewed by our team.</span></li>
       </ul>
       <div style="height:16px"></div>
       <button class="btn" id="btn-start">Start chatting</button>
@@ -213,7 +213,7 @@
         <li><span class="tag">CLEAN</span><p>Keep it clean. No sexual content — do not send it, and do not ask for it.</p></li>
         <li><span class="tag">PRIVATE</span><p>Protect yourself. Do not share phone numbers, links or social media accounts.</p></li>
         <li><span class="tag">NO SPAM</span><p>No advertising, scams or selling. Nothing illegal.</p></li>
-        <li><span class="tag">REPORT</span><p>See someone breaking the rules? Report them. We review reports and ban rule breakers.</p></li>
+        <li><span class="tag">REPORT</span><p>See someone breaking the rules? Report them. Our team reviews every report and may suspend or ban rule breakers.</p></li>
       </ul>
     </div>
 
@@ -268,9 +268,10 @@
         <li>No bots, automation or abuse of the matching system.</li>
       </ul>
       <h2>4. Moderation and bans</h2>
-      <p>Any user can report a chat. A reported chat is saved for review, and users
-        who break these rules may be banned from the service without warning. Bans
-        may apply to your connection and browser identity.</p>
+      <p>Any user can report a chat. A reported chat is saved and reviewed by
+        our admin team; reporting does not ban anyone automatically. After
+        reviewing, the admin may suspend or ban users who break these rules.
+        Bans may apply to your connection and browser identity.</p>
       <p>Messages containing sexual or abusive language are automatically flagged:
         the sender is warned, and the message is saved for admin review. Repeated
         violations lead to an automatic ban, and the admin may also ban you after
@@ -310,9 +311,10 @@
         held in memory while they are open and are deleted when they end. We do not
         keep a history of your conversations.</p>
       <h2>Reported chats</h2>
-      <p>If a chat is reported, a copy of that conversation is saved so we can review
-        it and ban rule breakers. A report also records the reported user's IP
-        address and anonymous browser ID for the ban list.</p>
+      <p>If a chat is reported, a copy of that conversation is saved so our
+        admin team can review it and decide whether action is needed. A report
+        also records both users' IP addresses and anonymous browser IDs so the
+        admin can act on the right person if the rules were broken.</p>
       <h2>Flagged messages</h2>
       <p>Messages containing sexual or abusive language are automatically flagged
         and saved — together with the surrounding conversation, the sender's IP
@@ -327,7 +329,10 @@
         restore a friendship.</p>
       <h2>Technical data</h2>
       <p>Like any website, our server sees your IP address while you are connected.
-        It is used to run the service and to enforce bans, not to identify you.</p>
+        It is used to run the service and to enforce suspensions and bans, not to
+        identify you. We also count anonymous daily totals — how many browsers
+        visited and how many matches were made — to understand usage; these are
+        aggregate numbers, not profiles.</p>
       <h2>Children</h2>
       <p>This service is for adults (18+) only. We do not knowingly collect data
         from anyone under 18.</p>
@@ -467,7 +472,7 @@ function connect() {
       toast('Nawabian Strangers was opened in another tab, so this tab disconnected.');
       return;
     }
-    if (ev.code === 4003) { stopped = true; return; } // banned
+    if (ev.code === 4003) { stopped = true; return; } // banned or suspended: no reconnect
     if (inChat || searching) {
       systemMsg('Connection lost. Reconnecting…');
       setChatStatus('Reconnecting…');
@@ -604,7 +609,7 @@ function handle(msg) {
     case 'reported':
       inChat = false;
       clearDraft(); updateComposer();
-      toast('Thanks — the chat was reported and will be reviewed.');
+      toast('Report submitted. Our team will review it.');
       show('home');
       break;
 
@@ -614,6 +619,17 @@ function handle(msg) {
       alert('You have been banned from Nawabian Strangers for breaking the rules.');
       show('home');
       break;
+
+    case 'suspended': {
+      inChat = false; searching = false;
+      clearDraft(); updateComposer();
+      const until = msg.until ? new Date(msg.until) : null;
+      alert('You are suspended from Nawabian Strangers for breaking the rules.' +
+        (until ? ' You can chat again after ' +
+          until.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '.' : ''));
+      show('home');
+      break;
+    }
 
     case 'stay_pending':
       stayState = 'pending';
@@ -1045,8 +1061,9 @@ $('btn-stay').onclick = () => {
 $('btn-report').onclick = () => {
   if (!inChat) { toast('You are not in a chat right now.'); return; }
   showModal('Report this stranger?',
-    'The chat will be saved and reviewed, the stranger will be banned, and the chat will end.', [
-    { label: 'Report & ban', danger: true, fn: () => send({ type: 'report' }) },
+    'The chat will be saved and sent to our team for review, and the chat will end. ' +
+    'Reporting does not ban anyone automatically — our team decides after checking.', [
+    { label: 'Report', danger: true, fn: () => send({ type: 'report' }) },
     { label: 'Cancel', fn: () => {} },
   ]);
 };
