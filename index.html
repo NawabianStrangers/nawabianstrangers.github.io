@@ -313,13 +313,35 @@
   .msg.selected .select-check svg{opacity:1;}
   #messages.selecting .msg .reply-btn,
   #messages.selecting .msg .menu-btn{display:none !important;}
-  /* Long-press / hover-⋯ message menu: a floating card in the same
-     style as the chat header menu, with a small time header. */
-  .msg-menu{position:fixed;z-index:57;width:248px;max-width:calc(100vw - 16px);background:var(--card);
+  /* Long-press / hover-⋯ message actions, in two separate floating
+     pieces (owner's design): the reaction pill floats ABOVE the
+     bubble like the original reaction bar, and the action menu sits
+     BELOW it — never one big card, and no time header (the time is
+     single-tap only). The wrapper covers the screen but lets taps
+     through, so an outside tap still closes both pieces. */
+  .msg-menu-wrap{position:fixed;inset:0;z-index:57;pointer-events:none;}
+  .msg-reaction-pill{position:absolute;display:flex;gap:2px;align-items:center;
+    background:var(--card);border:1px solid var(--line);border-radius:999px;
+    box-shadow:0 10px 28px rgba(10,40,30,.22);padding:5px 7px;
+    pointer-events:auto;animation:msg-menu-pop .16s ease-out;}
+  .msg-reaction-pill button{width:38px;height:38px;border:none;background:none;
+    font-size:23px;line-height:1;padding:0;border-radius:50%;
+    cursor:pointer;font-family:inherit;display:flex;align-items:center;
+    justify-content:center;transition:transform .12s ease;}
+  .msg-reaction-pill button:hover{transform:scale(1.18);}
+  .msg-reaction-pill button:active{transform:scale(1.3);}
+  .msg-reaction-pill button.mine{background:var(--green-soft);}
+  .msg-menu{position:absolute;width:232px;max-width:calc(100vw - 16px);background:var(--card);
     border:1px solid var(--line);border-radius:18px;
-    box-shadow:0 14px 36px rgba(10,40,30,.24);padding:8px;}
-  .msg-menu .msg-menu-head{font-size:12px;font-weight:700;color:var(--muted);
-    padding:7px 12px 5px;}
+    box-shadow:0 14px 36px rgba(10,40,30,.24);padding:8px;
+    pointer-events:auto;animation:msg-menu-pop .16s ease-out;}
+  @keyframes msg-menu-pop{
+    from{opacity:0;transform:scale(.92) translateY(4px);}
+    to{opacity:1;transform:scale(1) translateY(0);}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .msg-reaction-pill,.msg-menu{animation:none;}
+  }
   .msg-menu .msg-menu-item{display:flex;align-items:center;gap:13px;width:100%;
     border:none;background:none;cursor:pointer;text-align:left;color:var(--ink);
     font-size:15.5px;font-weight:600;padding:11px 12px;border-radius:12px;
@@ -362,23 +384,15 @@
     box-shadow:0 2px 6px rgba(20,60,45,.14);white-space:nowrap;}
   .msg.me .reaction-badge{right:8px;}
   .msg.them .reaction-badge{left:8px;}
-  /* Reaction row INSIDE the long-press menu card (single tap shows
-     only the message time now; the old floating picker covered the
-     previous message's text). */
-  .msg-menu .msg-menu-reactions{display:flex;gap:2px;padding:2px 2px 6px;
-    border-bottom:1px solid var(--line);margin-bottom:4px;}
-  .msg-menu .msg-menu-reactions button{flex:1;border:none;background:none;
-    font-size:24px;line-height:1.2;padding:4px 0;border-radius:50%;
-    cursor:pointer;font-family:inherit;}
-  .msg-menu .msg-menu-reactions button:active{transform:scale(1.2);}
-  .msg-menu .msg-menu-reactions button.mine{background:var(--green-soft);}
   /* Pixel-dissolve delete animation: the bubble fades/collapses while
-     a canvas overlay of its pixels drifts away (see dissolveBubble).
+     ONE shared full-screen canvas overlay of its pixels drifts away
+     (see dissolveBubble — bulk deletes share the canvas and a capped
+     particle budget, so many bubbles can dissolve at once smoothly).
      Selection/hover affordances never show on a dissolving bubble. */
   .msg.dissolving{pointer-events:none;}
   .msg.dissolving .select-check,.msg.dissolving .reply-btn,
   .msg.dissolving .menu-btn{display:none !important;}
-  .dissolve-canvas{position:fixed;z-index:56;pointer-events:none;}
+  .dissolve-canvas{position:fixed;inset:0;z-index:56;pointer-events:none;}
   /* Desktop reply affordance: a small circular reply-arrow button beside
      the bubble, shown only on hover-capable fine-pointer devices (mouse).
      Touch devices never see it — swipe-to-reply is their gesture. */
@@ -1108,7 +1122,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-19-zzzzz-admin-words-total';
+const FRONTEND_VERSION = '2026-12-19-zzzzzz-menu-pill-dissolve';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -1200,7 +1214,7 @@ let stayCardShown = false;     // stay-in-touch card already shown in this chat
 let stayCardDismissed = false; // user tapped "No thanks" in this chat
 const STAY_CARD_MIN_EACH = 15; // show the card only once EACH side has sent at least this many messages
 let replayingHistory = false;  // suppress the stay card while replaying resumed history
-const REACTION_EMOJIS = ['❤️', '😆', '😮', '😢', '😡', '👍']; // long-press menu reaction row (no "+" button)
+const REACTION_EMOJIS = ['❤️', '😆', '😮', '😢', '😡', '👍']; // long-press reaction pill (no "+" button)
 let msgStore = {};             // messageId -> {text, who, el, mine, theirs} for reactions/replies
 let replyTarget = null;        // {id, text, who} being replied to, or null
 let menuFor = null;            // messageId the open long-press menu belongs to
@@ -2210,14 +2224,36 @@ function removeMessages(ids, opts) {
   const idSet = new Set(ids || []);
   if (!idSet.size) return;
   const animate = !!(opts && opts.animate);
-  // Bulk deletes get a plain fade/collapse — dozens of particle
-  // canvases at once would make the phone stutter.
-  const bulk = [...idSet].filter((id) => msgStore[id]).length > 3;
+  // Bulk deletes pixel-dissolve too (owner's call) — every bubble in
+  // the batch, on both sides for delete-for-everyone. Smoothness
+  // comes from ONE shared canvas with a capped total particle
+  // budget split by bubble area, plus a slight per-bubble stagger
+  // in visual (top-to-bottom) order, never from skipping the effect.
+  const dissolving = animate
+    ? [...idSet].map((id) => msgStore[id]).filter(Boolean)
+      .sort((a, b) => a.el.getBoundingClientRect().top
+        - b.el.getBoundingClientRect().top)
+    : [];
+  const dissolveIndex = new Map(dissolving.map((rec, i) => [rec, i]));
+  const totalArea = dissolving.reduce((sum, rec) => {
+    const r = rec.el.getBoundingClientRect();
+    return sum + r.width * r.height;
+  }, 0);
   idSet.forEach((id) => {
     const rec = msgStore[id];
     if (rec) {
-      if (animate) dissolveBubble(rec, bulk);
-      else rec.el.remove();
+      if (animate) {
+        const r = rec.el.getBoundingClientRect();
+        dissolveBubble(rec, {
+          index: dissolveIndex.get(rec) || 0,
+          count: dissolving.length,
+          // Share of the capped particle budget, by bubble area.
+          budget: totalArea > 0
+            ? Math.max(48, Math.round(
+              DISSOLVE_PARTICLE_BUDGET * (r.width * r.height) / totalArea))
+            : DISSOLVE_PARTICLE_BUDGET,
+        });
+      } else rec.el.remove();
       if (rec.notSentEl) rec.notSentEl.remove();
       delete msgStore[id];
     }
@@ -2242,16 +2278,21 @@ function removeMessages(ids, opts) {
 }
 // Telegram-style pixel dissolve: the bubble breaks into small
 // colored pixels (its own background color, with text-colored
-// specks) that drift up and fade over ~half a second on a canvas
+// specks) that drift up and fade on ONE shared full-screen canvas
 // overlay, while the bubble itself fades out and its space smoothly
-// collapses so the messages below glide up. Guards: bulk deletes
-// and prefers-reduced-motion get a simple fade (+collapse for bulk);
-// a bubble outside the visible stream is removed instantly (with a
-// scrollTop compensation when it sits above the reading position,
-// so the text being read never jumps); a scrolled-up reader is
-// never yanked to the bottom.
+// collapses so the messages below glide up. Bulk deletes dissolve
+// too — the total particle count is capped (split by bubble area)
+// and bubbles start slightly staggered top-to-bottom, so even a
+// dozen at once stay smooth on a phone. Both sides animate a
+// delete-for-everyone (the deleter optimistically, the partner on
+// the messages_deleted echo). Guards: prefers-reduced-motion gets a
+// simple fade; a bubble outside the visible stream is removed
+// instantly (with a scrollTop compensation when it sits above the
+// reading position, so the text being read never jumps); a
+// scrolled-up reader is never yanked to the bottom.
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-function dissolveBubble(rec, bulk) {
+const DISSOLVE_PARTICLE_BUDGET = 2600; // total cap across a whole batch
+function dissolveBubble(rec, opts) {
   const el = rec.el;
   const box = $('messages');
   const rect = el.getBoundingClientRect();
@@ -2266,6 +2307,11 @@ function dissolveBubble(rec, bulk) {
     if (aboveView && !stickToBottom) box.scrollTop -= rect.height + gapPx;
     return;
   }
+  const index = (opts && opts.index) || 0;
+  const count = (opts && opts.count) || 1;
+  // Slight stagger in bulk so the batch ripples instead of popping;
+  // a single delete starts at once. Total stagger stays under ~360ms.
+  const staggerMs = count > 1 ? Math.round(index * Math.min(45, 360 / count)) : 0;
   const reduced = window.matchMedia
     && window.matchMedia(REDUCED_MOTION_QUERY).matches;
   el.classList.add('dissolving');
@@ -2274,109 +2320,151 @@ function dissolveBubble(rec, bulk) {
   void el.offsetHeight; // reflow so the transitions below animate
   if (reduced) {
     // Simple fade only, then the space closes at once.
-    el.style.transition = 'opacity .15s ease';
+    el.style.transition = 'opacity .15s ease ' + staggerMs + 'ms';
     el.style.opacity = '0';
-    setTimeout(() => el.remove(), 170);
+    setTimeout(() => el.remove(), 170 + staggerMs);
     return;
   }
-  if (!bulk) spawnDissolveParticles(rec, rect, box);
+  spawnDissolveParticles(rec, rect, box, {
+    budget: (opts && opts.budget) || DISSOLVE_PARTICLE_BUDGET,
+    delayMs: staggerMs,
+  });
   // Fade the bubble out fast (the pixels take over), then collapse
-  // its height/padding/gap so the stream below glides up smoothly.
-  el.style.transition = 'opacity .14s ease, height .34s ease .2s,'
-    + ' padding-top .34s ease .2s, padding-bottom .34s ease .2s,'
-    + ' margin-bottom .34s ease .2s, border-width .34s ease .2s';
+  // its height/padding/gap with an ease-out glide so the stream
+  // below moves up smoothly.
+  const collapseDelay = staggerMs + 190;
+  el.style.transition = 'opacity .16s ease ' + staggerMs + 'ms,'
+    + ' height .44s cubic-bezier(.22,.61,.36,1) ' + collapseDelay + 'ms,'
+    + ' padding-top .44s cubic-bezier(.22,.61,.36,1) ' + collapseDelay + 'ms,'
+    + ' padding-bottom .44s cubic-bezier(.22,.61,.36,1) ' + collapseDelay + 'ms,'
+    + ' margin-bottom .44s cubic-bezier(.22,.61,.36,1) ' + collapseDelay + 'ms,'
+    + ' border-width .44s cubic-bezier(.22,.61,.36,1) ' + collapseDelay + 'ms';
   el.style.opacity = '0';
   el.style.height = '0px';
   el.style.paddingTop = '0px';
   el.style.paddingBottom = '0px';
   el.style.marginBottom = (-gapPx) + 'px';
   el.style.borderWidth = '0px';
-  setTimeout(() => el.remove(), 620);
+  setTimeout(() => el.remove(), 700 + staggerMs);
 }
-// Canvas overlay of bubble-colored pixels + text-colored specks,
-// sampled over the bubble's rect (own green / partner card color,
-// theme-aware via computed style). Particles drift up with a slight
-// sideways wind and fade; the canvas tracks message-list scrolling
-// so the pixels stay glued to where the bubble was.
-function spawnDissolveParticles(rec, rect, box) {
-  const style = getComputedStyle(rec.el);
-  const bgColor = style.backgroundColor;
-  const textColor = style.color;
-  const pad = 36; // room for particles to drift beyond the bubble
+// Shared dissolve particle system: a single canvas + rAF loop for
+// every dissolving bubble (single or bulk, either side). Particles
+// are grouped by color so fillStyle switches stay minimal, motion
+// is frame-rate independent with velocity damping (ease-out drift),
+// and each particle remembers the scroll position it was born at so
+// it stays glued to where its bubble was while the list scrolls or
+// collapses under it.
+let dissolveSystem = null;
+function ensureDissolveSystem(box) {
+  if (dissolveSystem) return dissolveSystem;
   const canvas = document.createElement('canvas');
   canvas.className = 'dissolve-canvas';
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.ceil((rect.width + pad * 2) * dpr);
-  canvas.height = Math.ceil((rect.height + pad * 2) * dpr);
-  canvas.style.width = (rect.width + pad * 2) + 'px';
-  canvas.style.height = (rect.height + pad * 2) + 'px';
-  canvas.style.left = (rect.left - pad) + 'px';
-  canvas.style.top = (rect.top - pad) + 'px';
+  canvas.width = Math.ceil(window.innerWidth * dpr);
+  canvas.height = Math.ceil(window.innerHeight * dpr);
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
   document.body.appendChild(canvas);
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
-  const bodyRect = rec.bodyEl ? rec.bodyEl.getBoundingClientRect() : rect;
-  const particles = [];
-  const step = 4;
+  const system = {
+    canvas, ctx, box,
+    byColor: new Map(), // color -> particle[]
+    raf: 0, lastT: 0,
+  };
+  dissolveSystem = system;
+  const frame = (now) => {
+    if (dissolveSystem !== system) return; // torn down
+    const dt = Math.min(0.033, system.lastT ? (now - system.lastT) / 1000 : 0.016);
+    system.lastT = now;
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    let alive = false;
+    system.byColor.forEach((particles, color) => {
+      ctx.fillStyle = color;
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        const age = now - pt.bornAt;
+        if (age < 0) { alive = true; continue; }
+        if (age > pt.life) { particles.splice(i, 1); continue; }
+        alive = true;
+        // Ease-out drift: velocity decays exponentially, with a
+        // gentle upward buoyancy so pixels float away like smoke.
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        const damp = Math.exp(-2.4 * dt);
+        pt.vx *= damp;
+        pt.vy = pt.vy * damp - 26 * dt;
+        const progress = age / pt.life;
+        const fadeIn = Math.min(1, age / 70);
+        ctx.globalAlpha = Math.pow(1 - progress, 1.35) * fadeIn * 0.95;
+        const size = pt.size * (1 - progress * 0.35);
+        ctx.fillRect(pt.x, pt.y + (pt.bornScrollTop - box.scrollTop),
+          size, size);
+      }
+    });
+    ctx.globalAlpha = 1;
+    if (alive && currentView === 'chat') {
+      system.raf = requestAnimationFrame(frame);
+    } else {
+      canvas.remove();
+      if (dissolveSystem === system) dissolveSystem = null;
+    }
+  };
+  system.raf = requestAnimationFrame(frame);
+  return system;
+}
+// Bubble-colored pixels + text-colored specks sampled over the
+// bubble's rect (own green / partner card color, theme-aware via
+// computed style). The sampling step scales with the bubble's share
+// of the batch particle budget, so a big bubble alone gets a dense
+// cloud and a bulk batch shares the same total.
+function spawnDissolveParticles(rec, rect, box, opts) {
+  const style = getComputedStyle(rec.el);
+  const bgColor = style.backgroundColor;
+  const textColor = style.color;
+  const budget = Math.max(40, (opts && opts.budget) || DISSOLVE_PARTICLE_BUDGET);
+  const delayMs = (opts && opts.delayMs) || 0;
+  const system = ensureDissolveSystem(box);
+  const bornAt = performance.now() + delayMs;
+  const bornScrollTop = box.scrollTop;
+  const addParticle = (x, y, color, size) => {
+    let group = system.byColor.get(color);
+    if (!group) { group = []; system.byColor.set(color, group); }
+    group.push({
+      x, y,
+      vx: (Math.random() - 0.38) * 72,   // px/s, slight rightward wind
+      vy: -(34 + Math.random() * 78),    // drift up
+      size,
+      bornAt: bornAt + Math.random() * 130, // staggered break-up
+      bornScrollTop,
+      life: 540 + Math.random() * 340,
+    });
+  };
+  // ~78% bubble pixels on a grid, ~22% text specks. Grid step grows
+  // when this bubble's budget share is small (bulk), keeping the
+  // batch total capped while every bubble still visibly dissolves.
+  const gridBudget = Math.round(budget * 0.78);
+  const step = Math.max(3.2,
+    Math.sqrt((rect.width * rect.height) / Math.max(1, gridBudget)));
   for (let y = 2; y < rect.height - 1; y += step) {
     for (let x = 2; x < rect.width - 1; x += step) {
       // Skip the rounded corners so the cloud keeps the bubble shape.
       const cx = Math.min(x, rect.width - x);
       const cy = Math.min(y, rect.height - y);
       if (cx < 14 && cy < 14 && (14 - cx) ** 2 + (14 - cy) ** 2 > 196) continue;
-      particles.push({
-        x: pad + x + (Math.random() - 0.5) * 3,
-        y: pad + y + (Math.random() - 0.5) * 3,
-        vx: (Math.random() - 0.35) * 55,   // px/s, slight rightward wind
-        vy: -(25 + Math.random() * 65),    // drift up
-        size: 2 + Math.random() * 1.8,
-        delay: Math.random() * 140,        // staggered break-up
-        life: 380 + Math.random() * 240,
-        color: bgColor,
-      });
+      addParticle(rect.left + x + (Math.random() - 0.5) * 3,
+        rect.top + y + (Math.random() - 0.5) * 3,
+        bgColor, 2 + Math.random() * 1.9);
     }
   }
   // Text-ish specks: text-colored pixels scattered over the text area.
-  const specks = Math.min(320, Math.round(rect.width * rect.height / 55));
+  const bodyRect = rec.bodyEl ? rec.bodyEl.getBoundingClientRect() : rect;
+  const specks = Math.round(budget * 0.22);
   for (let i = 0; i < specks; i++) {
-    particles.push({
-      x: pad + (bodyRect.left - rect.left) + Math.random() * bodyRect.width,
-      y: pad + (bodyRect.top - rect.top) + Math.random() * bodyRect.height,
-      vx: (Math.random() - 0.35) * 55,
-      vy: -(25 + Math.random() * 65),
-      size: 1.6 + Math.random() * 1.6,
-      delay: Math.random() * 140,
-      life: 380 + Math.random() * 240,
-      color: textColor,
-    });
+    addParticle(bodyRect.left + Math.random() * bodyRect.width,
+      bodyRect.top + Math.random() * bodyRect.height,
+      textColor, 1.6 + Math.random() * 1.7);
   }
-  const startScrollTop = box.scrollTop;
-  const start = performance.now();
-  const frame = (now) => {
-    const t = now - start;
-    if (currentView !== 'chat' || t > 900) { canvas.remove(); return; }
-    // Stay glued to the bubble's spot while the list scrolls (or is
-    // clamped at the bottom as the space collapses).
-    canvas.style.transform =
-      'translateY(' + (startScrollTop - box.scrollTop) + 'px)';
-    ctx.clearRect(0, 0, rect.width + pad * 2, rect.height + pad * 2);
-    let alive = false;
-    particles.forEach((pt) => {
-      const age = t - pt.delay;
-      if (age < 0) { alive = true; return; }
-      if (age > pt.life) return;
-      alive = true;
-      const k = age / 1000;
-      ctx.globalAlpha = Math.max(0, 1 - age / pt.life) * 0.95;
-      ctx.fillStyle = pt.color;
-      ctx.fillRect(pt.x + pt.vx * k, pt.y + pt.vy * k - 18 * k * k,
-        pt.size, pt.size);
-    });
-    ctx.globalAlpha = 1;
-    if (alive) requestAnimationFrame(frame);
-    else canvas.remove();
-  };
-  requestAnimationFrame(frame);
 }
 // Same-room resume pruning: bubbles still on screen whose ids are
 // absent from the resumed history were deleted for everyone while my
@@ -2440,9 +2528,10 @@ function renderReactionBadge(rec) {
 }
 // ---------- bubble gestures ----------
 // Swipe to reply (own: left, stranger's: right), tap for the time
-// label only, double-tap for a heart, long-press for the message
-// menu (reaction row + Reply/Copy/Edit/Delete). Pointer events cover touch and mouse alike; vertical
-// movement is left to native scrolling via touch-action:pan-y, and a
+// label only, double-tap for a heart, long-press for the reaction
+// pill above the bubble + action menu below it. Pointer events cover
+// touch and mouse alike; vertical movement is left to native
+// scrolling via touch-action:pan-y, and a
 // vertical scroll cancels tap/long-press so reading never triggers
 // them. In delete-selection mode a tap only toggles selection.
 // The message id is read from the dataset at gesture time, never
@@ -2454,9 +2543,8 @@ function singleTapMessage(id) {
   const rec = msgStore[id];
   if (!rec || !inChat || selecting) return;
   // Single tap shows ONLY the message time (toggle; one time shows
-  // at a time). Reactions live in the long-press menu now — the old
-  // floating picker opened with the time and covered the previous
-  // message's text.
+  // at a time). Reactions live in the long-press pill above the
+  // bubble — a tap must never open them together with the time.
   const turningOn = !rec.showTime;
   Object.values(msgStore).forEach((r) => { r.showTime = false; });
   rec.showTime = turningOn;
@@ -2592,12 +2680,16 @@ function clearReply() {
 $('reply-cancel').onclick = () => { clearReply(); $('composer').focus(); };
 
 // ---------- message menu (long-press / hover ⋯ / right-click) ----------
-// Reaction row (six emojis, inside the card so it never covers other
-// messages) plus: own message Reply, Copy, Edit, Delete; partner's
-// Reply, Copy, Delete; blocked (not-sent) Copy, Delete only — it was
-// never delivered, so there is nothing to reply to or edit, and no
-// reaction row. The header shows the message time (Asia/Dhaka), plus
-// Edited / Not sent.
+// Two separate floating pieces (owner's design, not one big card):
+// the reaction pill (six emojis) floats ABOVE the bubble like the
+// original reaction bar, and the action menu sits BELOW the bubble.
+// No time header anywhere — the time is single-tap only. Own
+// message: Reply, Copy, Edit, Delete; partner's: Reply, Copy,
+// Delete; blocked (not-sent): Copy, Delete only, and no reaction
+// pill — it was never delivered, so there is nothing to react to,
+// reply to or edit. Near the screen edges the pieces flip (pill
+// below the bubble when there is no room above; menu above when
+// there is no room below) and always clamp inside the viewport.
 const MENU_ICONS = {
   reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>',
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
@@ -2615,21 +2707,17 @@ function openMsgMenu(id) {
   if (menuFor === id) { closeMsgMenu(); return; } // ⋯ toggles it shut
   closeMsgMenu();
   menuFor = id;
-  const menu = document.createElement('div');
-  menu.className = 'msg-menu';
-  menu.id = 'msg-menu';
-  menu.setAttribute('role', 'menu');
-  const head = document.createElement('div');
-  head.className = 'msg-menu-head';
-  head.textContent = [formatMsgTime(rec.at),
-    rec.edited && !rec.blocked ? 'Edited' : null,
-    rec.blocked ? 'Not sent' : null].filter(Boolean).join(' · ') || 'Message';
-  menu.appendChild(head);
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-menu-wrap';
+  wrap.id = 'msg-menu';
+  let pill = null;
   if (!rec.blocked) {
-    // Reaction row inside the menu card: same emoji again removes my
-    // reaction, a different one replaces it, then the menu closes.
-    const row = document.createElement('div');
-    row.className = 'msg-menu-reactions';
+    // Reaction pill above the bubble: same emoji again removes my
+    // reaction, a different one replaces it, then both pieces close.
+    pill = document.createElement('div');
+    pill.className = 'msg-reaction-pill';
+    pill.setAttribute('role', 'menu');
+    pill.setAttribute('aria-label', 'React to this message');
     REACTION_EMOJIS.forEach((emoji) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -2645,10 +2733,13 @@ function openMsgMenu(id) {
         send({ type: 'reaction', messageId: targetId, emoji: rec.mine });
         closeMsgMenu();
       };
-      row.appendChild(btn);
+      pill.appendChild(btn);
     });
-    menu.appendChild(row);
+    wrap.appendChild(pill);
   }
+  const menu = document.createElement('div');
+  menu.className = 'msg-menu';
+  menu.setAttribute('role', 'menu');
   const items = [];
   if (!rec.blocked) items.push({ label: 'Reply', icon: 'reply', fn: (mid) => startReply(mid) });
   items.push({ label: 'Copy', icon: 'copy', fn: () => copyMessageText(rec.text) });
@@ -2667,18 +2758,46 @@ function openMsgMenu(id) {
     btn.onclick = () => { const targetId = menuFor || id; closeMsgMenu(); item.fn(targetId); };
     menu.appendChild(btn);
   });
-  document.body.appendChild(menu);
-  // Float below the bubble (above it if there is no room), aligned to
-  // the bubble's side and clamped to the screen edges.
+  wrap.appendChild(menu);
+  document.body.appendChild(wrap);
+  // Place the pieces around the bubble without covering it: pill
+  // above, menu below, each aligned to the bubble's side and
+  // clamped to the screen edges. Flip when a side has no room:
+  // no room above -> pill below the bubble, menu under the pill;
+  // no room below -> menu above the bubble, pill above the menu.
   const r = rec.el.getBoundingClientRect();
-  const mw = menu.offsetWidth;
-  const mh = menu.offsetHeight;
-  let left = rec.who === 'me' ? r.right - mw : r.left;
-  left = Math.max(8, Math.min(left, window.innerWidth - mw - 8));
-  let top = r.bottom + 8;
-  if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 8);
-  menu.style.left = left + 'px';
-  menu.style.top = top + 'px';
+  const gap = 8;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const clampX = (w) => {
+    const left = rec.who === 'me' ? r.right - w : r.left;
+    return Math.max(8, Math.min(left, vw - w - 8));
+  };
+  const clampY = (top, h) => Math.max(8, Math.min(top, vh - h - 8));
+  const pillW = pill ? pill.offsetWidth : 0;
+  const pillH = pill ? pill.offsetHeight : 0;
+  const menuW = menu.offsetWidth;
+  const menuH = menu.offsetHeight;
+  const spaceAbove = r.top - gap - 8;
+  const spaceBelow = vh - r.bottom - gap - 8;
+  let pillTop = null;
+  let menuTop;
+  if (pill && spaceAbove < pillH && spaceBelow >= pillH + gap + menuH) {
+    pillTop = r.bottom + gap; // flipped: pill under the bubble…
+    menuTop = pillTop + pillH + gap; // …menu under the pill
+  } else if (spaceBelow < menuH && spaceAbove >= (pill ? pillH + gap : 0) + menuH) {
+    menuTop = r.top - gap - menuH; // flipped: menu over the bubble…
+    if (pill) pillTop = menuTop - gap - pillH; // …pill over the menu
+  } else {
+    if (pill) pillTop = clampY(r.top - gap - pillH, pillH);
+    menuTop = clampY(r.bottom + gap, menuH);
+  }
+  if (pill) {
+    pill.style.left = clampX(pillW) + 'px';
+    pill.style.top = pillTop + 'px';
+  }
+  menu.style.left = clampX(menuW) + 'px';
+  menu.style.top = menuTop + 'px';
 }
 function copyMessageText(text) {
   const done = () => toast('Copied.');
