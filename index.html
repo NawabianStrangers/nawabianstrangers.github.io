@@ -266,7 +266,7 @@
     /* Horizontal drags are swipe-to-reply (handled in JS); vertical
        movement still scrolls the message list natively. */
     touch-action:pan-y;user-select:none;-webkit-user-select:none;
-    -webkit-tap-highlight-color:transparent;cursor:pointer;}
+    -webkit-tap-highlight-color:transparent;cursor:pointer;-webkit-touch-callout:none;}
   .msg.me{align-self:flex-end;background:var(--green);color:#fff;border-bottom-right-radius:6px;}
   .msg.them{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px;}
   .msg.swiping{transition:none;}
@@ -287,6 +287,59 @@
      readable in both themes. Only the latest own message has one. */
   .msg-status{align-self:flex-end;text-align:right;font-size:11.5px;font-weight:600;
     line-height:1.3;margin:-5px 4px 0 0;color:var(--muted);}
+  /* Small label BELOW a bubble combining, as applicable, the message
+     time (tap a bubble to toggle), "Edited", and Sent/Seen on my
+     latest own bubble — one muted line, e.g. "7:42 PM · Edited · Seen".
+     Right-aligned under my bubbles, left-aligned under theirs. */
+  .msg-meta{font-size:11.5px;font-weight:600;line-height:1.3;
+    margin:-4px 4px 0;color:var(--muted);}
+  .msg.has-reaction + .msg-meta,.msg.has-reaction + .not-sent{margin-top:7px;}
+  .msg-meta.me{align-self:flex-end;text-align:right;}
+  .msg-meta.them{align-self:flex-start;text-align:left;}
+  .msg .quote.deleted{font-style:italic;opacity:.75;}
+  /* Multi-select (delete) mode: a check circle on each bubble's outer
+     top corner plus a green outline on selected bubbles. */
+  .msg .select-check{position:absolute;top:-9px;width:22px;height:22px;
+    border-radius:50%;background:var(--card);border:2px solid var(--muted);
+    color:#fff;display:none;align-items:center;justify-content:center;z-index:3;
+    box-shadow:0 2px 6px rgba(20,60,45,.18);}
+  #messages.selecting .msg .select-check{display:flex;}
+  .msg.me .select-check{left:-9px;}
+  .msg.them .select-check{right:-9px;}
+  .msg .select-check svg{width:13px;height:13px;display:block;opacity:0;}
+  .msg.selected{outline:2.5px solid var(--green);outline-offset:2px;}
+  .msg.them.selected{background:var(--green-soft);}
+  .msg.selected .select-check{background:var(--green);border-color:var(--green);}
+  .msg.selected .select-check svg{opacity:1;}
+  #messages.selecting .msg .reply-btn,
+  #messages.selecting .msg .menu-btn{display:none !important;}
+  /* Long-press / hover-⋯ message menu: a floating card in the same
+     style as the chat header menu, with a small time header. */
+  .msg-menu{position:fixed;z-index:57;width:224px;background:var(--card);
+    border:1px solid var(--line);border-radius:18px;
+    box-shadow:0 14px 36px rgba(10,40,30,.24);padding:8px;}
+  .msg-menu .msg-menu-head{font-size:12px;font-weight:700;color:var(--muted);
+    padding:7px 12px 5px;}
+  .msg-menu .msg-menu-item{display:flex;align-items:center;gap:13px;width:100%;
+    border:none;background:none;cursor:pointer;text-align:left;color:var(--ink);
+    font-size:15.5px;font-weight:600;padding:11px 12px;border-radius:12px;
+    font-family:inherit;}
+  .msg-menu .msg-menu-item:hover{background:var(--green-soft);}
+  .msg-menu .msg-menu-item.danger{color:var(--danger);}
+  .msg-menu .msg-menu-item svg{width:20px;height:20px;flex:0 0 auto;display:block;}
+  /* Selection bar replacing the composer while choosing messages to
+     delete: count, Cancel, Delete for you, Delete for everyone. */
+  .selection-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+    background:var(--card);border:1.5px solid var(--line);border-radius:20px;
+    padding:10px;margin-top:8px;}
+  .selection-bar .sel-count{font-weight:800;font-size:14.5px;
+    margin-right:auto;padding-left:6px;}
+  .selection-bar .sel-btn{border:1.5px solid var(--line);background:var(--card);
+    color:var(--ink);border-radius:999px;padding:9px 14px;font-size:13.5px;
+    font-weight:700;cursor:pointer;font-family:inherit;}
+  .selection-bar .sel-btn:hover{border-color:var(--green);color:var(--green-dark);}
+  .selection-bar .sel-btn.danger{color:var(--danger);border-color:var(--danger-line);}
+  .selection-bar .sel-btn:disabled{opacity:.45;cursor:not-allowed;}
   /* Quoted original inside a reply bubble */
   .msg .quote{background:rgba(20,60,45,.07);border-left:3px solid var(--green);
     border-radius:8px;padding:6px 9px;margin-bottom:7px;font-size:13px;line-height:1.4;
@@ -312,9 +365,9 @@
   /* Desktop reply affordance: a small circular reply-arrow button beside
      the bubble, shown only on hover-capable fine-pointer devices (mouse).
      Touch devices never see it — swipe-to-reply is their gesture. */
-  .msg .reply-btn{display:none;}
+  .msg .reply-btn,.msg .menu-btn{display:none;}
   @media (hover:hover) and (pointer:fine){
-    .msg .reply-btn{display:flex;align-items:center;justify-content:center;
+    .msg .reply-btn,.msg .menu-btn{display:flex;align-items:center;justify-content:center;
       position:absolute;top:50%;transform:translateY(-50%);
       width:28px;height:28px;border-radius:50%;padding:0;cursor:pointer;
       background:var(--card);border:1px solid var(--line);color:var(--green-dark);
@@ -322,14 +375,21 @@
       transition:opacity .15s ease;}
     .msg.me .reply-btn{left:-36px;}
     .msg.them .reply-btn{right:-36px;}
+    /* Menu (⋯) button just beyond the reply button. */
+    .msg.me .menu-btn{left:-70px;}
+    .msg.them .menu-btn{right:-70px;}
+    /* Blocked bubbles have no reply button, so the menu button takes
+       its place next to the bubble. */
+    .msg.me.blocked .menu-btn{left:-36px;}
     /* Invisible bridge across the gap so hover isn't lost on the way
        from the bubble to the button. */
-    .msg .reply-btn::after{content:'';position:absolute;top:0;bottom:0;width:10px;}
-    .msg.me .reply-btn::after{left:100%;}
-    .msg.them .reply-btn::after{right:100%;}
-    .msg:hover .reply-btn,.msg .reply-btn:focus-visible{opacity:1;pointer-events:auto;}
-    .msg .reply-btn:hover{background:var(--green-soft);}
-    .msg .reply-btn svg{width:15px;height:15px;display:block;}
+    .msg .reply-btn::after,.msg .menu-btn::after{content:'';position:absolute;top:0;bottom:0;width:10px;}
+    .msg.me .reply-btn::after,.msg.me .menu-btn::after{left:100%;}
+    .msg.them .reply-btn::after,.msg.them .menu-btn::after{right:100%;}
+    .msg:hover .reply-btn,.msg .reply-btn:focus-visible,
+    .msg:hover .menu-btn,.msg .menu-btn:focus-visible{opacity:1;pointer-events:auto;}
+    .msg .reply-btn:hover,.msg .menu-btn:hover{background:var(--green-soft);}
+    .msg .reply-btn svg,.msg .menu-btn svg{width:15px;height:15px;display:block;}
   }
   /* Reply preview above the composer */
   .reply-bar{display:flex;align-items:center;gap:10px;background:var(--card);
@@ -571,7 +631,9 @@
       escalates automatically: 3 violations suspend you for 1 hour, another 3
       suspend you for 12 hours, and one more violation after that permanently
       bans you. Suspensions cannot be appealed; permanent bans can. A chat you
-      save from the ⋮ menu stays only in your own browser.</p>
+      save from the ⋮ menu stays only in your own browser. Editing a message
+      or deleting it for everyone hides it from both users completely, but
+      not from a reported or flagged copy saved for review — see the Terms.</p>
 
     <div class="card">
       <div class="pool-label">Who do you want to meet?</div>
@@ -621,7 +683,9 @@
       </ul>
       <h2>4. Moderation and bans</h2>
       <p>Any user can report a chat. A reported chat is saved and reviewed by
-        our admin team; reporting does not ban anyone automatically. After
+        our admin team — including any messages that were deleted and the
+        original wording of any that were edited; reporting does not ban
+        anyone automatically. After
         reviewing, the admin may suspend or ban users who break these rules.
         Suspensions and bans apply to your browser identity only — never to
         your IP address or connection, so other people sharing your WiFi are
@@ -656,19 +720,32 @@
         our server, and you can view or delete them any time from the bookmark
         icon on the home page. Clearing your browser data deletes them. Please
         do not share a saved chat in a way that harms the other person.</p>
-      <h2>7. Safety</h2>
+      <h2>7. Editing and deleting messages</h2>
+      <p>You can edit your own messages, delete your own messages
+        <strong>for everyone</strong>, or delete any message <strong>for
+        you</strong> only. An edited message shows an “Edited” label and the
+        original wording is never shown to either user; a message deleted
+        for everyone disappears from both sides completely, with no
+        placeholder left behind. Deleting for you removes the message only
+        from your own view on this browser — the other person still sees
+        it. Editing or deleting does not hide anything from moderation:
+        if a chat is reported, the copy saved for our admin team includes
+        deleted messages and the original wording of edited messages, and
+        sexual or abusive language counts as a violation when it is sent
+        or edited in, even if the message is later edited or deleted.</p>
+      <h2>8. Safety</h2>
       <p>You are talking to strangers. Never share personal information, never send
         money, and leave any conversation that makes you uncomfortable. If you are
         in distress, contact Kaan Pete Roi on 09612-119911, or call 999 in an emergency.</p>
-      <h2>8. Help Center messages</h2>
+      <h2>9. Help Center messages</h2>
       <p>You can write to us from the Help Center about any problem, complaint
         or suggestion. Please do not include passwords or other private details in
         your message. If you give an email address, we use it only to reply.</p>
-      <h2>9. Availability</h2>
+      <h2>10. Availability</h2>
       <p>The service is provided “as is”, free of charge, with no guarantee of
         availability, matching speed, or that another user will behave. We may
         change or discontinue the service at any time.</p>
-      <h2>10. Changes</h2>
+      <h2>11. Changes</h2>
       <p>We may update these terms. Continuing to use the service after a change
         means you accept the updated terms.</p>
     </div>
@@ -688,17 +765,28 @@
       <h2>Your chats</h2>
       <p>Messages pass through our server only to reach the other person. Chats are
         held in memory while they are open and are deleted when they end. We do not
-        keep a history of your conversations.</p>
+        keep a history of your conversations. If you edit a message or delete
+        it for everyone, the other person sees only the edited text (marked
+        “Edited”) or nothing at all — the original is never shown to them.
+        Deleting a message for you only hides it in your own browser: a list
+        of the deleted message IDs for that chat is kept in your browser so
+        they stay hidden if the chat reloads, and it is never sent to us.</p>
       <h2>Reported chats</h2>
       <p>If a chat is reported, a copy of that conversation is saved so our
-        admin team can review it and decide whether action is needed. A report
+        admin team can review it and decide whether action is needed. That
+        copy includes messages that were deleted for everyone and the
+        original wording of edited messages, so editing or deleting cannot
+        hide rule-breaking from a report. A report
         also records both users' IP addresses and anonymous browser IDs so the
         admin can act on the right browser if the rules were broken.
         Punishment itself applies to the browser identity only, never to
         an IP address or shared connection.</p>
       <h2>Flagged messages</h2>
       <p>Messages containing sexual or abusive language are automatically flagged
-        and saved — together with the surrounding conversation, the sender's IP
+        and saved — including the original wording if the message is later
+        edited, and even if it is later deleted; a violation counts when the
+        language is sent or edited in. Flagged messages are saved together
+        with the surrounding conversation, the sender's IP
         address and anonymous browser ID — so the admin can review them and act
         on repeat offenders. We also store the sender's current violation count
         and automatic-escalation stage (how many automatic suspensions they have
@@ -776,13 +864,13 @@
       <details class="faq-item"><summary>Is it free? Do I need an account?<span class="plus">+</span></summary>
         <p class="faq-a">Yes, it is free, and no account, name, email or photo is needed. Your browser keeps a random anonymous ID so features like friends, blocks and suspensions can work.</p></details>
       <details class="faq-item"><summary>Are my chats saved?<span class="plus">+</span></summary>
-        <p class="faq-a">No. Chats are deleted when they end. The only exceptions are a chat someone reports and messages with sexual or abusive language, which are flagged and saved so our team can review them. A chat you save yourself stays only in your own browser.</p></details>
+        <p class="faq-a">No. Chats are deleted when they end. The only exceptions are a chat someone reports and messages with sexual or abusive language, which are flagged and saved so our team can review them — including messages that were deleted and the original wording of edited ones. A chat you save yourself stays only in your own browser.</p></details>
       <details class="faq-item"><summary>Can I save a chat?<span class="plus">+</span></summary>
         <p class="faq-a">Yes — during a chat, open the ⋮ menu and tap “Save chat on this phone”. The saved copy keeps updating until the chat ends, so the whole conversation is saved, only in your browser and never on our server. Find saved chats under the bookmark icon on the home page, and delete them any time.</p></details>
       <details class="faq-item"><summary>Can anyone read my chat?<span class="plus">+</span></summary>
         <p class="faq-a">Only you and the person you are chatting with see it live. Our team can only see a chat if it is reported, or the flagged messages if sexual or abusive language is detected. Clean, unreported chats are never read or stored.</p></details>
       <details class="faq-item"><summary>If chats are not saved, how is a report checked?<span class="plus">+</span></summary>
-        <p class="faq-a">When you tap Report, a copy of that one chat is saved at that moment and sent to our team. Reporting does not ban anyone automatically — the team reviews the transcript and decides.</p></details>
+        <p class="faq-a">When you tap Report, a copy of that one chat is saved at that moment and sent to our team, including any deleted messages and the original wording of edited ones. Reporting does not ban anyone automatically — the team reviews the transcript and decides.</p></details>
       <details class="faq-item"><summary>How do suspensions and bans work?<span class="plus">+</span></summary>
         <p class="faq-a">Sexual or abusive language is flagged automatically and escalates: 3 violations suspend you for 1 hour, another 3 suspend you for 12 hours, and one more violation after that permanently bans you. Our team can also suspend (1 hour to 30 days) or ban after reviewing a report. Suspensions cannot be appealed; a permanent ban can be appealed once from the ban page. Punishment applies to your browser only, never to your whole connection or WiFi.</p></details>
       <details class="faq-item"><summary>How do I report or block someone?<span class="plus">+</span></summary>
@@ -795,6 +883,8 @@
         <p class="faq-a">Links, phone numbers and email addresses are blocked automatically and never delivered. If someone tries to move the chat elsewhere or shares personal details in words, do not follow them — report or block them from the ⋮ menu, or tap Next.</p></details>
       <details class="faq-item"><summary>Why was my message not sent?<span class="plus">+</span></summary>
         <p class="faq-a">Messages containing a link, phone number or email address are blocked to keep everyone anonymous, and your bubble is marked “Not sent”. Blocked attempts do not count as violations. Rephrase without the contact detail and send again.</p></details>
+      <details class="faq-item"><summary>Can I edit or delete a message?<span class="plus">+</span></summary>
+        <p class="faq-a">Yes. Long-press a message (on a computer, hover and tap the ⋯ button) for Reply, Copy, Edit and Delete. You can edit your own messages — the other person sees the new text with an “Edited” label, never the original. Delete lets you select one or more messages: “Delete for you” removes them only from your view on this browser, while “Delete for everyone” (your own messages only) removes them for both of you completely, with nothing left behind. One exception: if a chat is reported, the copy our team reviews includes deleted messages and pre-edit originals, and abusive language counts as a violation when it is sent or edited in, even if you delete it afterwards.</p></details>
       <details class="faq-item"><summary>Can I talk about religion or politics?<span class="plus">+</span></summary>
         <p class="faq-a">You can discuss any topic respectfully. Harassment, threats, bullying and hate of any kind are against the rules, whatever the topic. If a conversation makes you uncomfortable, tap Next or block the person.</p></details>
       <details class="faq-item"><summary>Why am I suspended or banned?<span class="plus">+</span></summary>
@@ -883,7 +973,17 @@
         <div class="rtext"><span class="rwho" id="reply-who"></span><span class="rsnip" id="reply-snip"></span></div>
         <button class="rx" id="reply-cancel" aria-label="Cancel reply">&#10005;</button>
       </div>
-      <div class="composer">
+      <div class="reply-bar hidden" id="edit-bar">
+        <div class="rtext"><span class="rwho">Editing message</span><span class="rsnip" id="edit-snip"></span></div>
+        <button class="rx" id="edit-cancel" aria-label="Cancel editing">&#10005;</button>
+      </div>
+      <div class="selection-bar hidden" id="selection-bar">
+        <span class="sel-count" id="sel-count">0 selected</span>
+        <button class="sel-btn" id="sel-cancel" type="button">Cancel</button>
+        <button class="sel-btn" id="sel-delete-you" type="button">Delete for you</button>
+        <button class="sel-btn danger hidden" id="sel-delete-everyone" type="button">Delete for everyone</button>
+      </div>
+      <div class="composer" id="composer-bar">
         <button class="nextbtn" id="btn-next">Next</button>
         <textarea id="composer" rows="1" maxlength="1000" placeholder="Type a message"></textarea>
         <button class="sendbtn" id="btn-send" aria-label="Send"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.85 12 3.4 3.6l-.01 6.53L17 12 3.39 13.87z"/></svg></button>
@@ -991,7 +1091,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-19-unfriend-notsent-pill';
+const FRONTEND_VERSION = '2026-12-19-zzz-msg-actions';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -1001,6 +1101,11 @@ const FRONTEND_VERSION = '2026-12-19-unfriend-notsent-pill';
 const LS_ID = 'ns_client_id';
 const LS_FRIENDS = 'ns_friends';
 const LS_SAVED_CHATS = 'ns_saved_chats';
+// Messages deleted "for you" (and, as a resume-race guard, for
+// everyone): {roomId: {at, ids:[...]}} in this browser only, so a
+// history replay / reload in the same room cannot resurrect them.
+// Pruned to the newest rooms and capped per room (see below).
+const LS_DELETED_FOR_ME = 'ns_deleted_for_me';
 // pairIds removed here whose server-side dissolution has not been
 // acked yet (friend_removed). Removing a friend ends the friendship
 // for both sides, so the removal must reach the server even if it was
@@ -1082,6 +1187,12 @@ const REACTION_EMOJIS = ['❤️', '😆', '😮', '😢', '😡', '👍']; // t
 let msgStore = {};             // messageId -> {text, who, el, mine, theirs} for reactions/replies
 let replyTarget = null;        // {id, text, who} being replied to, or null
 let reactionBarFor = null;     // messageId the open reaction bar belongs to
+let menuFor = null;            // messageId the open long-press menu belongs to
+let selecting = false;         // multi-select (delete) mode is active
+let selectedIds = new Set();   // messageIds selected in delete mode
+let editTarget = null;         // {id} message being edited in the composer
+let draftStash = null;         // composer draft + reply parked while editing
+let pendingTap = null;         // {id, timer} single tap waiting out a double tap
 let presence = {};             // pairId -> online bool
 let typingStopTimer = null;    // sender: send typing-stop after idle
 let lastTypingSent = 0;        // sender: throttle typing notifications
@@ -1238,22 +1349,91 @@ function flushSeen() {
   pendingSeenIds = [];
   send({ type: 'seen', ids });
 }
-// Render the "Sent" / "Seen" text label below my latest own
-// (non-blocked) bubble only, Messenger-style (sibling element after
-// the bubble, right-aligned under it); earlier labels are removed.
-function refreshStatusLabel() {
-  document.querySelectorAll('.msg-status').forEach((el) => el.remove());
-  const mine = document.querySelectorAll('.msg.me:not(.blocked)');
-  const last = mine[mine.length - 1];
-  if (!last) return;
-  const rec = msgStore[last.dataset.msgId];
-  if (!rec || !rec.status) return;
-  const label = document.createElement('span');
-  label.className = 'msg-status';
-  label.textContent = rec.status === 'seen' ? 'Seen' : 'Sent';
-  last.after(label); // below the bubble, not inside it
-  pinTypingToEnd(); // typing indicator stays below the label, at the end
+// ---------- deleted-for-me (this browser only) ----------
+const DELETED_FOR_ME_MAX_ROOMS = 20;
+const DELETED_FOR_ME_MAX_IDS = 500;
+const DELETED_FOR_ME_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+let deletedForMeCache = { roomId: null, ids: new Set() };
+function loadDeletedForMe() {
+  try {
+    const data = JSON.parse(localStorage.getItem(LS_DELETED_FOR_ME));
+    return (data && typeof data === 'object' && !Array.isArray(data)) ? data : {};
+  } catch { return {}; }
 }
+function getDeletedForMeSet() {
+  if (!currentRoomId) return new Set();
+  if (deletedForMeCache.roomId === currentRoomId) return deletedForMeCache.ids;
+  const entry = loadDeletedForMe()[currentRoomId];
+  const ids = new Set(entry && Array.isArray(entry.ids) ? entry.ids : []);
+  deletedForMeCache = { roomId: currentRoomId, ids };
+  return ids;
+}
+function isDeletedForMe(id) {
+  return !!id && getDeletedForMeSet().has(id);
+}
+function rememberDeletedForMe(ids) {
+  const list = (ids || []).filter((id) => typeof id === 'string' && id);
+  if (!list.length || !currentRoomId) return;
+  const set = getDeletedForMeSet();
+  list.forEach((id) => set.add(id));
+  const data = loadDeletedForMe();
+  data[currentRoomId] = { at: Date.now(), ids: [...set].slice(-DELETED_FOR_ME_MAX_IDS) };
+  // Prune: drop stale rooms, keep only the most recent few.
+  const now = Date.now();
+  Object.keys(data).forEach((roomId) => {
+    if (!data[roomId] || now - (data[roomId].at || 0) > DELETED_FOR_ME_MAX_AGE_MS) {
+      delete data[roomId];
+    }
+  });
+  Object.keys(data)
+    .sort((a, b) => (data[b].at || 0) - (data[a].at || 0))
+    .slice(DELETED_FOR_ME_MAX_ROOMS)
+    .forEach((roomId) => { delete data[roomId]; });
+  try { localStorage.setItem(LS_DELETED_FOR_ME, JSON.stringify(data)); } catch {}
+  deletedForMeCache = { roomId: currentRoomId, ids: set };
+}
+// Message time in Asia/Dhaka, e.g. "7:42 PM" (the site's home timezone,
+// whatever timezone the visitor's device is in).
+const msgTimeFmt = new Intl.DateTimeFormat('en-US', {
+  hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Dhaka',
+});
+function formatMsgTime(at) {
+  if (!at) return '';
+  const d = new Date(at);
+  return isNaN(d) ? '' : msgTimeFmt.format(d);
+}
+// Render the small label below each bubble that needs one, combining
+// the toggled-on message time, "Edited", and — on my latest own
+// non-blocked bubble only, Messenger-style — "Sent"/"Seen", into one
+// muted line (e.g. "7:42 PM · Edited · Seen"). Sibling elements after
+// the bubbles, never inside them; rebuilt from msgStore each time.
+function refreshMetaLabels() {
+  document.querySelectorAll('.msg-meta').forEach((el) => el.remove());
+  const mine = document.querySelectorAll('#messages .msg.me:not(.blocked)');
+  const lastMine = mine[mine.length - 1];
+  document.querySelectorAll('#messages .msg').forEach((el) => {
+    const rec = msgStore[el.dataset.msgId];
+    if (!rec) return;
+    const parts = [];
+    if (rec.showTime) {
+      const t = formatMsgTime(rec.at);
+      if (t) parts.push(t);
+    }
+    if (rec.edited && !rec.blocked) parts.push('Edited');
+    if (el === lastMine && rec.status) {
+      parts.push(rec.status === 'seen' ? 'Seen' : 'Sent');
+    }
+    if (!parts.length) return;
+    const label = document.createElement('span');
+    label.className = 'msg-meta ' + rec.who
+      + (el === lastMine && rec.status ? ' msg-status' : '');
+    label.textContent = parts.join(' · ');
+    el.after(label); // below the bubble, not inside it
+  });
+  pinTypingToEnd(); // typing indicator stays below the labels, at the end
+}
+// Kept name for the existing call sites; now refreshes every label.
+function refreshStatusLabel() { refreshMetaLabels(); }
 
 function handle(msg) {
   switch (msg.type) {
@@ -1315,6 +1495,7 @@ function handle(msg) {
 
     case 'searching':
       searching = true; inChat = false;
+      clearDraft(); // also closes menu/selection/edit from any old chat
       show('chat');
       updateComposer();
       $('chat-searching').classList.remove('hidden');
@@ -1353,6 +1534,7 @@ function handle(msg) {
       // silently.
       const sameRoomResume = !!(msg.resumed && inChat && currentRoomId
         && msg.roomId === currentRoomId && $('messages').children.length);
+      closeMsgMenu(); exitSelection(); // never carry these across a match
       if (activeSavedChat && activeSavedChat.roomId !== msg.roomId) {
         finalizeSavedChat();
         activeSavedChat = null;
@@ -1383,7 +1565,7 @@ function handle(msg) {
         msgStore = {};
         clearReply();
         closeReactionBar();
-        if (!msg.resumed) clearDraft();
+        clearDraft();
         clearBanner();
       }
       $('chat-searching').classList.add('hidden');
@@ -1419,22 +1601,42 @@ function handle(msg) {
       (msg.history || []).forEach((m) => {
         const existing = msgStore[m.id];
         if (existing) {
-          // Already on screen (same-room resume): only refresh the
-          // reaction badge, which may have changed while we were away.
+          // Already on screen (same-room resume): refresh what may
+          // have changed while we were away — reactions, seen state,
+          // and the text itself if it was edited meanwhile.
           if (m.reactions) {
             existing.mine = m.reactions.mine || null;
             existing.theirs = m.reactions.theirs || null;
             renderReactionBadge(existing);
           }
+          if (m.at) existing.at = m.at;
+          if (m.quote) { existing.quote = m.quote; renderQuote(existing); }
+          if (m.text !== existing.text || !!m.edited !== !!existing.edited) {
+            setMessageText(m.id, m.text, !!m.edited);
+          }
           if (m.mine && m.seen) existing.status = 'seen';
           else if (m.mine && !existing.status) existing.status = 'sent';
           return;
         }
+        if (isDeletedForMe(m.id)) {
+          // Deleted for me earlier in this room: stay hidden, but it
+          // still counts toward the stay-in-touch message totals.
+          if (m.mine) myMsgCount++; else themMsgCount++;
+          return;
+        }
         addMsg(m.text, m.mine ? 'me' : 'them',
           { id: m.id, quote: m.quote, reactions: m.reactions,
+            at: m.at || null, edited: !!m.edited,
             status: m.mine ? (m.seen ? 'seen' : 'sent') : null });
       });
       replayingHistory = false;
+      // A delete-for-everyone that happened while my socket was down
+      // never reached me (the messages_deleted notice went to the
+      // closed socket), so its bubble would linger until a reload:
+      // prune same-room bubbles the resumed history no longer has.
+      if (sameRoomResume && Array.isArray(msg.history)) {
+        pruneMessagesDeletedWhileAway(msg.history, msg.historyComplete);
+      }
       // Everything of theirs in history is now in front of me (or held
       // until the tab is visible again): their "Sent" becomes "Seen".
       sendSeen((msg.history || []).filter((m) => !m.mine).map((m) => m.id));
@@ -1448,7 +1650,8 @@ function handle(msg) {
 
     case 'message':
       hideTyping();
-      addMsg(msg.text, 'them', { id: msg.id, quote: msg.quote });
+      addMsg(msg.text, 'them',
+        { id: msg.id, quote: msg.quote, at: msg.at || new Date().toISOString() });
       if (msg.id) sendSeen([msg.id]);
       break;
 
@@ -1456,8 +1659,9 @@ function handle(msg) {
       // Server accepted my message (delivered, or buffered while the
       // partner is away): label shows "Sent" until they receive it.
       const rec = msg.id ? msgStore[msg.id] : null;
-      if (rec && rec.who === 'me' && !rec.blocked && rec.status !== 'seen') {
-        rec.status = 'sent';
+      if (rec && rec.who === 'me' && !rec.blocked) {
+        if (msg.at) rec.at = msg.at; // server time replaces my estimate
+        if (rec.status !== 'seen') rec.status = 'sent';
         refreshStatusLabel();
       }
       break;
@@ -1483,6 +1687,14 @@ function handle(msg) {
         rec.el.dataset.msgId = msg.id;
         if (replyTarget && replyTarget.id === msg.clientId) replyTarget.id = msg.id;
         if (reactionBarFor === msg.clientId) reactionBarFor = msg.id;
+        if (menuFor === msg.clientId) menuFor = msg.id;
+        if (editTarget && editTarget.id === msg.clientId) editTarget.id = msg.id;
+        if (pendingTap && pendingTap.id === msg.clientId) pendingTap.id = msg.id;
+        if (selectedIds.has(msg.clientId)) {
+          selectedIds.delete(msg.clientId);
+          selectedIds.add(msg.id);
+        }
+        if (isDeletedForMe(msg.clientId)) rememberDeletedForMe([msg.id]);
       }
       break;
     }
@@ -1490,6 +1702,44 @@ function handle(msg) {
     case 'reaction': {
       const rec = msgStore[msg.messageId];
       if (rec) { rec.theirs = msg.emoji || null; renderReactionBadge(rec); }
+      break;
+    }
+
+    case 'message_edited': {
+      // Both sides get this. For my own edit it is the confirmation
+      // echo (applying it again is a no-op); for theirs it swaps the
+      // bubble text. The original is never shown to either user.
+      const rec = msgStore[msg.messageId];
+      if (rec && typeof msg.text === 'string') {
+        rec.editedAt = msg.editedAt || null;
+        delete rec.pendingEdit; // server accepted the edit
+        setMessageText(msg.messageId, msg.text, true);
+      }
+      break;
+    }
+
+    case 'edit_blocked': {
+      // My edit contained contact details: rejected, partner still
+      // sees the old text. Revert my optimistic bubble and warn,
+      // exactly like a blocked new message.
+      const rec = msgStore[msg.messageId];
+      if (rec && rec.pendingEdit) {
+        const prev = rec.pendingEdit;
+        delete rec.pendingEdit;
+        setMessageText(msg.messageId, prev.text, prev.edited);
+      }
+      systemMsg(msg.message || 'Edit not saved: sharing links, phone numbers ' +
+        'or email addresses is not allowed here. The original message is unchanged.', true);
+      break;
+    }
+
+    case 'messages_deleted': {
+      // Deleted for everyone (by me — the echo — or by the partner):
+      // bubbles vanish completely, no tombstone. Remembered locally
+      // too so a stale history replay cannot resurrect them.
+      const ids = (msg.messageIds || []).filter((id) => typeof id === 'string');
+      rememberDeletedForMe(ids);
+      removeMessages(ids);
       break;
     }
 
@@ -1543,7 +1793,10 @@ function handle(msg) {
         const label = document.createElement('span');
         label.className = 'not-sent';
         label.textContent = 'Not sent — contact details are not allowed';
+        rec.notSentEl = label; // removed with the bubble if deleted
         rec.el.after(label); // below the bubble, like Sent/Seen — not inside it
+        if (menuFor === msg.id) closeMsgMenu(); // Edit/Reply no longer apply
+        if (editTarget && editTarget.id === msg.id) cancelEditMode(true);
         pinTypingToEnd(); // typing indicator stays below the label
         if (rec.who === 'me' && myMsgCount > 0) myMsgCount--;
         syncSavedChat(); // not-sent bubbles are not part of the saved chat
@@ -1712,6 +1965,15 @@ function clearDraft() {
   box.style.height = 'auto';
   clearReply();
   closeReactionBar();
+  closeMsgMenu();
+  exitSelection();
+  if (pendingTap) { clearTimeout(pendingTap.timer); pendingTap = null; }
+  // Force-clear edit mode without restoring the parked draft (the
+  // composer was just emptied on purpose — chat is ending/searching).
+  editTarget = null;
+  draftStash = null;
+  $('edit-bar').classList.add('hidden');
+  $('btn-send').setAttribute('aria-label', 'Send');
 }
 // Messenger-style scroll behavior: while the user is at/near the
 // bottom ("pinned"), new content auto-scrolls as before. Once they
@@ -1791,32 +2053,27 @@ function quoteWhoLabel(quotedMine) {
   }
   return 'Stranger';
 }
-// opts: {id, quote:{id,text,mine}, reactions:{mine,theirs}}
+// opts: {id, quote:{id,text,mine,deleted}, reactions:{mine,theirs},
+//        status, at (ISO), edited}
 function addMsg(text, who, opts) {
   opts = opts || {};
   const id = opts.id || newMessageId();
   if (msgStore[id]) return; // e.g. buffered copy of a history message
+  if (isDeletedForMe(id)) return; // deleted for me: never resurrect
   const el = document.createElement('div');
   el.className = 'msg ' + who;
   el.dataset.msgId = id;
-  if (opts.quote) {
-    const q = document.createElement('div');
-    q.className = 'quote';
-    const qwho = document.createElement('span');
-    qwho.className = 'qwho';
-    qwho.textContent = quoteWhoLabel(opts.quote.mine);
-    q.appendChild(qwho);
-    q.appendChild(document.createTextNode(opts.quote.text));
-    el.appendChild(q);
-  }
   const body = document.createElement('span');
+  body.className = 'msg-body';
   body.textContent = text; // textContent only — no HTML injection
   el.appendChild(body);
-  // Desktop hover reply button (CSS shows it only on hover-capable
-  // fine-pointer devices; touch keeps swipe-to-reply). Reads the id from
-  // the dataset at click time so a server id remap still replies to the
-  // right message. Pointer events are stopped so the bubble's tap/swipe
-  // gestures (reaction picker) never fire from this button.
+  // Desktop hover buttons (CSS shows them only on hover-capable
+  // fine-pointer devices; touch keeps swipe-to-reply and long-press):
+  // reply arrow, plus a ⋯ menu button beyond it opening the same menu
+  // as long-press. They read the id from the dataset at click time so
+  // a server id remap still acts on the right message. Pointer events
+  // are stopped so the bubble's tap/swipe/long-press gestures never
+  // fire from these buttons.
   const replyBtn = document.createElement('button');
   replyBtn.type = 'button';
   replyBtn.className = 'reply-btn';
@@ -1833,27 +2090,178 @@ function addMsg(text, who, opts) {
     startReply(el.dataset.msgId);
   });
   el.appendChild(replyBtn);
+  const menuBtn = document.createElement('button');
+  menuBtn.type = 'button';
+  menuBtn.className = 'menu-btn';
+  menuBtn.setAttribute('aria-label', 'Message options');
+  menuBtn.title = 'More';
+  menuBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+    + '<circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/>'
+    + '<circle cx="19" cy="12" r="1.9"/></svg>';
+  menuBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  menuBtn.addEventListener('pointerup', (e) => e.stopPropagation());
+  menuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openMsgMenu(el.dataset.msgId);
+  });
+  el.appendChild(menuBtn);
+  // Selection check circle (CSS shows it only in delete mode).
+  const check = document.createElement('span');
+  check.className = 'select-check';
+  check.setAttribute('aria-hidden', 'true');
+  check.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+    + ' stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">'
+    + '<polyline points="20 6 9 17 4 12"></polyline></svg>';
+  el.appendChild(check);
   const rec = {
-    text, who, el,
+    text, who, el, bodyEl: body,
     quote: opts.quote || null,
     status: who === 'me' ? (opts.status || null) : null, // 'sent' | 'seen' | null
     mine: (opts.reactions && opts.reactions.mine) || null,
     theirs: (opts.reactions && opts.reactions.theirs) || null,
+    at: opts.at || null,          // ISO send time (server's, once known)
+    edited: !!opts.edited,        // shows the "Edited" label
+    showTime: false,              // time label toggled on by tapping
   };
   msgStore[id] = rec;
+  renderQuote(rec);
   renderReactionBadge(rec);
-  attachBubbleGestures(el, id);
+  attachBubbleGestures(el);
   appendToMessages(el); // above the typing indicator, which stays last
   // Keep the Sent/Seen label on my latest own message immediately, not
   // only when the ack arrives (a lost ack must not leave the label
-  // stuck on an earlier bubble or missing entirely).
-  if (who === 'me') refreshStatusLabel();
+  // stuck on an earlier bubble or missing entirely). An edited history
+  // bubble also needs its "Edited" label right away.
+  if (who === 'me' || rec.edited) refreshMetaLabels();
   if (who === 'me' || replayingHistory) scrollMessages(); // own messages always jump down
   else if (stickToBottom) scrollMessages();
   else showNewMsgPill(text); // scrolled up: preview pill, no yank down
   if (who === 'me') myMsgCount++; else themMsgCount++;
   syncSavedChat(); // whole-chat save keeps up with every new message
   if (!replayingHistory) maybeShowStayCard();
+}
+// (Re)build the quoted-original block inside a bubble from rec.quote.
+// A quote whose original was deleted for everyone arrives (or becomes)
+// {deleted:true, text:'Message deleted'} and renders italic.
+function renderQuote(rec) {
+  const old = rec.el.querySelector('.quote');
+  if (old) old.remove();
+  rec.quoteTextNode = null;
+  if (!rec.quote) return;
+  const q = document.createElement('div');
+  q.className = 'quote' + (rec.quote.deleted ? ' deleted' : '');
+  const qwho = document.createElement('span');
+  qwho.className = 'qwho';
+  qwho.textContent = quoteWhoLabel(rec.quote.mine);
+  q.appendChild(qwho);
+  rec.quoteTextNode = document.createTextNode(rec.quote.text || '');
+  q.appendChild(rec.quoteTextNode);
+  rec.el.insertBefore(q, rec.bodyEl);
+}
+// Set a bubble's text (edit applied / reverted), keeping every quote
+// snapshot that references it, the reply preview, the Edited label
+// and the saved-chat copy in step. The pre-edit original is kept
+// nowhere in the UI.
+function setMessageText(id, text, edited) {
+  const rec = msgStore[id];
+  if (!rec) return;
+  rec.text = text;
+  rec.edited = !!edited;
+  rec.bodyEl.textContent = text;
+  Object.values(msgStore).forEach((other) => {
+    if (other.quote && other.quote.id === id) {
+      other.quote = { ...other.quote, text, deleted: false };
+      renderQuote(other);
+    }
+  });
+  if (replyTarget && replyTarget.id === id) {
+    replyTarget.text = text;
+    $('reply-snip').textContent = text;
+  }
+  if (editTarget && editTarget.id === id) $('edit-snip').textContent = text;
+  refreshMetaLabels();
+  syncSavedChat();
+}
+// Remove bubbles completely (delete for you / for everyone, either
+// side): no tombstone, reactions go with them, quotes referencing
+// them become "Message deleted", and reply/edit/selection/menu state
+// pointing at them is cleared.
+function removeMessages(ids) {
+  const idSet = new Set(ids || []);
+  if (!idSet.size) return;
+  idSet.forEach((id) => {
+    const rec = msgStore[id];
+    if (rec) {
+      rec.el.remove();
+      if (rec.notSentEl) rec.notSentEl.remove();
+      delete msgStore[id];
+    }
+    selectedIds.delete(id);
+  });
+  Object.values(msgStore).forEach((rec) => {
+    if (rec.quote && idSet.has(rec.quote.id) && !rec.quote.deleted) {
+      rec.quote = { ...rec.quote, text: 'Message deleted', deleted: true };
+      renderQuote(rec);
+    }
+  });
+  if (replyTarget && idSet.has(replyTarget.id)) clearReply();
+  if (editTarget && idSet.has(editTarget.id)) cancelEditMode(true);
+  if (reactionBarFor && idSet.has(reactionBarFor)) closeReactionBar();
+  if (menuFor && idSet.has(menuFor)) closeMsgMenu();
+  if (pendingTap && idSet.has(pendingTap.id)) {
+    clearTimeout(pendingTap.timer);
+    pendingTap = null;
+  }
+  refreshMetaLabels(); // Sent/Seen moves to the new latest own bubble
+  if (selecting) updateSelectionUI();
+  syncSavedChat(); // saved copy drops them too
+}
+// Same-room resume pruning: bubbles still on screen whose ids are
+// absent from the resumed history were deleted for everyone while my
+// socket was down (the notice was lost), so remove them exactly like
+// a live messages_deleted — quotes become "Message deleted", labels
+// refresh, the saved-chat copy syncs, and menu/selection/edit/reply
+// state pointing at them clears (all via removeMessages). Blocked
+// not-sent bubbles are kept: they were never logged server-side, so
+// they are legitimately absent from history. Stay-in-touch counts
+// are NOT decremented: a deleted message still counts, matching the
+// history-replay path for deleted-for-me messages.
+//
+// Truncation guard: the server room log keeps the FIRST
+// MAX_ROOM_LOG (500) messages and simply stops logging after that
+// (head-preserved, not a sliding window), so once the log is full,
+// history is missing the unlogged tail as well as deleted messages,
+// and absence alone no longer proves deletion. The server therefore
+// sends historyComplete (true only while the log is under the cap,
+// i.e. every accepted message is in history). When it is not true —
+// log full, or an older server that does not send it — prune only
+// bubbles older than the newest history entry: those fall inside
+// the logged range, while unlogged-tail bubbles are newer than it
+// and are kept. That is conservative (a deleted bubble newer than
+// every surviving history entry lingers until reload) but never
+// removes a live message. With no usable history timestamps there
+// is no safe cutoff, so nothing is pruned.
+function pruneMessagesDeletedWhileAway(history, historyComplete) {
+  const historyIds = new Set((history || []).map((m) => m.id));
+  let cutoff = null; // null = history is authoritative, prune any absent id
+  if (historyComplete !== true) {
+    const times = (history || [])
+      .map((m) => Date.parse(m.at)).filter((t) => Number.isFinite(t));
+    if (!times.length) return;
+    cutoff = Math.max(...times);
+  }
+  const pruned = Object.keys(msgStore).filter((id) => {
+    const rec = msgStore[id];
+    if (!rec || rec.blocked || historyIds.has(id)) return false;
+    if (cutoff === null) return true;
+    const at = Date.parse(rec.at);
+    return Number.isFinite(at) && at < cutoff;
+  });
+  if (!pruned.length) return;
+  // Remembered like a live delete-for-everyone, so a stale buffered
+  // copy arriving after the resume cannot resurrect the bubble.
+  rememberDeletedForMe(pruned);
+  removeMessages(pruned);
 }
 // One reaction per person; the badge shows both when both reacted.
 function renderReactionBadge(rec) {
@@ -1876,7 +2284,7 @@ function closeReactionBar() {
 }
 function openReactionBar(id) {
   const rec = msgStore[id];
-  if (!rec || rec.blocked || !inChat) return;
+  if (!rec || rec.blocked || !inChat || selecting) return;
   if (reactionBarFor === id) { closeReactionBar(); return; }
   closeReactionBar();
   reactionBarFor = id;
@@ -1893,7 +2301,9 @@ function openReactionBar(id) {
       // Same emoji again removes my reaction; a different one replaces it.
       rec.mine = rec.mine === emoji ? null : emoji;
       renderReactionBadge(rec);
-      send({ type: 'reaction', messageId: id, emoji: rec.mine });
+      // reactionBarFor, not the closure id: a server id remap while
+      // the bar is open must still react to the right message.
+      send({ type: 'reaction', messageId: reactionBarFor, emoji: rec.mine });
       closeReactionBar();
     };
     bar.appendChild(btn);
@@ -1919,27 +2329,103 @@ document.addEventListener('pointerdown', (e) => {
 });
 $('messages').addEventListener('scroll', closeReactionBar);
 window.addEventListener('resize', closeReactionBar);
-// ---------- swipe to reply ----------
-// Own message: swipe left. Stranger's message: swipe right. (Pointer
-// events cover touch and mouse alike; vertical movement is left to
-// native scrolling via touch-action:pan-y.) A short tap with no real
-// movement opens the reaction picker instead.
+// ---------- bubble gestures ----------
+// Swipe to reply (own: left, stranger's: right), tap for the reaction
+// picker + time label, double-tap for a heart, long-press for the
+// message menu. Pointer events cover touch and mouse alike; vertical
+// movement is left to native scrolling via touch-action:pan-y, and a
+// vertical scroll cancels tap/long-press so reading never triggers
+// them. In delete-selection mode a tap only toggles selection.
+// The message id is read from the dataset at gesture time, never
+// captured, so a server id remap cannot stale it.
 const SWIPE_REPLY_PX = 56;
-function attachBubbleGestures(el, id) {
-  let startX = 0, startY = 0, dx = 0, dragging = false, swiped = false, startT = 0;
+const DOUBLE_TAP_MS = 280;
+const LONG_PRESS_MS = 500;
+function singleTapMessage(id) {
+  const rec = msgStore[id];
+  if (!rec || !inChat || selecting) return;
+  // Toggle this bubble's time label (only one time shows at a time)…
+  const turningOn = !rec.showTime;
+  Object.values(msgStore).forEach((r) => { r.showTime = false; });
+  rec.showTime = turningOn;
+  refreshMetaLabels();
+  // …and toggle the reaction picker with it. Blocked (not-sent)
+  // bubbles get the time only — no reactions, as before.
+  if (rec.blocked) closeReactionBar();
+  else openReactionBar(id);
+}
+function doubleTapMessage(id) {
+  const rec = msgStore[id];
+  if (!rec || rec.blocked || !inChat || selecting) return;
+  rec.mine = rec.mine === '❤️' ? null : '❤️'; // heart, toggles off
+  renderReactionBadge(rec);
+  send({ type: 'reaction', messageId: id, emoji: rec.mine });
+  if (reactionBarFor === id) closeReactionBar();
+}
+function handleBubbleTap(id) {
+  if (selecting) { toggleSelect(id); return; }
+  if (pendingTap && pendingTap.id === id) {
+    // Second tap inside the window: it was a double tap, so the
+    // pending single tap (reaction bar + time) never fires.
+    clearTimeout(pendingTap.timer);
+    pendingTap = null;
+    doubleTapMessage(id);
+    return;
+  }
+  if (pendingTap) {
+    // Tapped a different bubble quickly: settle the first tap now.
+    clearTimeout(pendingTap.timer);
+    const firstId = pendingTap.id;
+    pendingTap = null;
+    singleTapMessage(firstId);
+  }
+  pendingTap = {
+    id,
+    timer: setTimeout(() => { pendingTap = null; singleTapMessage(id); }, DOUBLE_TAP_MS),
+  };
+}
+function attachBubbleGestures(el) {
+  let startX = 0, startY = 0, dx = 0, dragging = false, swiped = false, moved = false;
+  let startT = 0, activePointer = null, longTimer = null, longPressed = false;
+  const cancelLongPress = () => { clearTimeout(longTimer); longTimer = null; };
   el.addEventListener('pointerdown', (e) => {
-    if (!inChat) return;
+    if (!inChat || dragging) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return; // right-click: menu below
     startX = e.clientX; startY = e.clientY; dx = 0;
-    dragging = true; swiped = false; startT = Date.now();
+    dragging = true; swiped = false; moved = false; longPressed = false;
+    startT = Date.now(); activePointer = e.pointerId;
+    if (!selecting) {
+      cancelLongPress();
+      longTimer = setTimeout(() => {
+        longTimer = null;
+        if (!dragging || selecting) return;
+        longPressed = true; // the coming pointerup must not also tap
+        if (navigator.vibrate) navigator.vibrate(15);
+        const id = el.dataset.msgId;
+        if (pendingTap && pendingTap.id === id) {
+          clearTimeout(pendingTap.timer);
+          pendingTap = null;
+        }
+        openMsgMenu(id);
+      }, LONG_PRESS_MS);
+    }
   });
   el.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const rec = msgStore[id];
+    if (!dragging || e.pointerId !== activePointer) return;
+    const rec = msgStore[el.dataset.msgId];
     if (!rec) return;
     const moveX = e.clientX - startX;
     const moveY = e.clientY - startY;
+    if (Math.abs(moveX) > 12 || Math.abs(moveY) > 12) cancelLongPress();
+    if (Math.abs(moveX) > 24 || Math.abs(moveY) > 24) moved = true;
+    if (selecting) {
+      // No swipe/reaction while selecting; a real drag is a scroll.
+      if (Math.abs(moveY) > 24 && Math.abs(moveY) > Math.abs(moveX)) dragging = false;
+      return;
+    }
     if (!swiped && Math.abs(moveY) > 24 && Math.abs(moveY) > Math.abs(moveX)) {
       dragging = false; // vertical scroll wins
+      cancelLongPress();
       el.classList.remove('swiping');
       el.style.transform = '';
       return;
@@ -1948,31 +2434,41 @@ function attachBubbleGestures(el, id) {
     dx = rec.who === 'me' ? Math.min(0, moveX) : Math.max(0, moveX);
     if (Math.abs(dx) > 6) {
       swiped = true;
+      cancelLongPress();
       el.classList.add('swiping');
       el.classList.remove('snapback');
       el.style.transform = 'translateX(' + Math.max(-90, Math.min(90, dx)) + 'px)';
     }
   });
-  const finish = (cancelled) => {
-    if (!dragging) return;
+  const finish = (cancelled, e) => {
+    if (!dragging || (e && e.pointerId !== activePointer)) return;
     dragging = false;
+    activePointer = null;
+    cancelLongPress();
     el.classList.remove('swiping');
     el.classList.add('snapback');
     el.style.transform = '';
-    if (cancelled) return;
-    if (swiped && Math.abs(dx) >= SWIPE_REPLY_PX) {
+    if (cancelled || longPressed) return;
+    const id = el.dataset.msgId;
+    if (!selecting && swiped && Math.abs(dx) >= SWIPE_REPLY_PX) {
       if (navigator.vibrate) navigator.vibrate(10);
       startReply(id);
-    } else if (!swiped && Date.now() - startT < 500) {
-      openReactionBar(id); // tap
+    } else if (!swiped && !moved && Date.now() - startT < 500) {
+      handleBubbleTap(id); // tap / double-tap / selection toggle
     }
   };
-  el.addEventListener('pointerup', () => finish(false));
-  el.addEventListener('pointercancel', () => finish(true));
+  el.addEventListener('pointerup', (e) => finish(false, e));
+  el.addEventListener('pointercancel', (e) => finish(true, e));
+  // Desktop right-click opens the same menu (and never the browser's).
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (e.pointerType && e.pointerType !== 'mouse') return; // touch: long-press did it
+    if (inChat && !selecting) openMsgMenu(el.dataset.msgId);
+  });
 }
 function startReply(id) {
   const rec = msgStore[id];
-  if (!rec || rec.blocked || !inChat) return;
+  if (!rec || rec.blocked || !inChat || selecting) return;
   replyTarget = { id, text: rec.text, who: rec.who };
   $('reply-who').textContent = 'Replying to ' + quoteWhoLabel(rec.who === 'me');
   $('reply-snip').textContent = rec.text;
@@ -1986,6 +2482,241 @@ function clearReply() {
   if (bar) bar.classList.add('hidden');
 }
 $('reply-cancel').onclick = () => { clearReply(); $('composer').focus(); };
+
+// ---------- message menu (long-press / hover ⋯ / right-click) ----------
+// Own message: Reply, Copy, Edit, Delete. Partner's: Reply, Copy,
+// Delete. Blocked (not-sent): Copy, Delete only — it was never
+// delivered, so there is nothing to reply to or edit. The header
+// shows the message time (Asia/Dhaka), plus Edited / Not sent.
+const MENU_ICONS = {
+  reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
+  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>',
+};
+function closeMsgMenu() {
+  const menu = $('msg-menu');
+  if (menu) menu.remove();
+  menuFor = null;
+}
+function openMsgMenu(id) {
+  const rec = msgStore[id];
+  if (!rec || !inChat || selecting) return;
+  if (menuFor === id) { closeMsgMenu(); return; } // ⋯ toggles it shut
+  closeMsgMenu();
+  closeReactionBar();
+  menuFor = id;
+  const menu = document.createElement('div');
+  menu.className = 'msg-menu';
+  menu.id = 'msg-menu';
+  menu.setAttribute('role', 'menu');
+  const head = document.createElement('div');
+  head.className = 'msg-menu-head';
+  head.textContent = [formatMsgTime(rec.at),
+    rec.edited && !rec.blocked ? 'Edited' : null,
+    rec.blocked ? 'Not sent' : null].filter(Boolean).join(' · ') || 'Message';
+  menu.appendChild(head);
+  const items = [];
+  if (!rec.blocked) items.push({ label: 'Reply', icon: 'reply', fn: () => startReply(id) });
+  items.push({ label: 'Copy', icon: 'copy', fn: () => copyMessageText(rec.text) });
+  if (rec.who === 'me' && !rec.blocked) {
+    items.push({ label: 'Edit', icon: 'edit', fn: () => startEdit(id) });
+  }
+  items.push({ label: 'Delete', icon: 'trash', danger: true, fn: () => enterSelection(id) });
+  items.forEach((item) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'msg-menu-item' + (item.danger ? ' danger' : '');
+    btn.setAttribute('role', 'menuitem');
+    btn.innerHTML = MENU_ICONS[item.icon];
+    btn.appendChild(document.createTextNode(item.label));
+    btn.onclick = () => { closeMsgMenu(); item.fn(); };
+    menu.appendChild(btn);
+  });
+  document.body.appendChild(menu);
+  // Float below the bubble (above it if there is no room), aligned to
+  // the bubble's side and clamped to the screen edges.
+  const r = rec.el.getBoundingClientRect();
+  const mw = menu.offsetWidth;
+  const mh = menu.offsetHeight;
+  let left = rec.who === 'me' ? r.right - mw : r.left;
+  left = Math.max(8, Math.min(left, window.innerWidth - mw - 8));
+  let top = r.bottom + 8;
+  if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 8);
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+}
+function copyMessageText(text) {
+  const done = () => toast('Copied.');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+  } else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); }
+  catch { toast('Could not copy.'); }
+  ta.remove();
+}
+// Outside tap / scroll / resize closes the menu (Escape is handled
+// with the chat menu's keydown listener). Tapping a bubble counts as
+// outside, so the menu never lingers over the reaction picker; the
+// hover ⋯ button is exempt so it can toggle the menu shut.
+document.addEventListener('pointerdown', (e) => {
+  if (!menuFor) return;
+  if (e.target.closest && (e.target.closest('#msg-menu')
+      || e.target.closest('.menu-btn'))) return;
+  closeMsgMenu();
+});
+$('messages').addEventListener('scroll', closeMsgMenu);
+window.addEventListener('resize', closeMsgMenu);
+
+// ---------- editing (own messages) ----------
+// The composer becomes the editor: prefilled, "Editing message" bar
+// with Cancel, send button saves. Any draft/reply in progress is
+// parked and restored afterwards, so editing never eats a half-typed
+// message. Saving is optimistic; edit_blocked reverts it (see handle).
+function startEdit(id) {
+  const rec = msgStore[id];
+  if (!rec || rec.who !== 'me' || rec.blocked || !inChat || selecting) return;
+  const box = $('composer');
+  if (!editTarget) {
+    draftStash = { value: box.value, reply: replyTarget };
+    clearReply();
+  }
+  editTarget = { id };
+  $('edit-snip').textContent = rec.text;
+  $('edit-bar').classList.remove('hidden');
+  $('btn-send').setAttribute('aria-label', 'Save edit');
+  box.value = rec.text;
+  box.style.height = 'auto';
+  box.style.height = Math.min(box.scrollHeight, 110) + 'px';
+  box.focus();
+}
+function cancelEditMode(restoreDraft) {
+  if (!editTarget && !draftStash) return;
+  const stash = draftStash;
+  editTarget = null;
+  draftStash = null;
+  $('edit-bar').classList.add('hidden');
+  $('btn-send').setAttribute('aria-label', 'Send');
+  if (!restoreDraft) return;
+  const box = $('composer');
+  box.value = stash ? stash.value : '';
+  box.style.height = 'auto';
+  if (box.value) box.style.height = Math.min(box.scrollHeight, 110) + 'px';
+  if (stash && stash.reply && msgStore[stash.reply.id]) {
+    replyTarget = stash.reply;
+    $('reply-who').textContent = 'Replying to ' + quoteWhoLabel(replyTarget.who === 'me');
+    $('reply-snip').textContent = replyTarget.text;
+    $('reply-bar').classList.remove('hidden');
+  }
+}
+function saveEdit(text) {
+  const id = editTarget.id;
+  const rec = msgStore[id];
+  cancelEditMode(true); // back to the parked draft, whatever happens
+  if (!rec || rec.blocked || text === rec.text) return; // unchanged: no-op
+  // Remember the pre-edit state for an edit_blocked revert; keep the
+  // earliest one if a previous edit is still unconfirmed.
+  if (!rec.pendingEdit) rec.pendingEdit = { text: rec.text, edited: !!rec.edited };
+  send({ type: 'edit_message', messageId: id, text });
+  setMessageText(id, text, true); // optimistic, with the Edited label
+}
+$('edit-cancel').onclick = () => { cancelEditMode(true); $('composer').focus(); };
+
+// ---------- delete selection mode ----------
+// Messenger-style: Delete in the menu enters selection with that
+// message pre-selected; tapping bubbles toggles them (gestures and
+// reactions are off); the selection bar replaces the composer.
+// "Delete for everyone" appears only when every selected message is
+// my own non-blocked one — a partner or not-sent bubble in the
+// selection hides it, leaving "Delete for you".
+function enterSelection(id) {
+  if (!inChat || !msgStore[id]) return;
+  closeMsgMenu();
+  closeReactionBar();
+  if (pendingTap) { clearTimeout(pendingTap.timer); pendingTap = null; }
+  selecting = true;
+  selectedIds = new Set([id]);
+  $('messages').classList.add('selecting');
+  $('composer-bar').classList.add('hidden');
+  $('reply-bar').classList.add('hidden');
+  $('edit-bar').classList.add('hidden');
+  $('selection-bar').classList.remove('hidden');
+  updateSelectionUI();
+}
+function exitSelection() {
+  if (!selecting) return;
+  selecting = false;
+  selectedIds = new Set();
+  $('messages').classList.remove('selecting');
+  document.querySelectorAll('#messages .msg.selected')
+    .forEach((el) => el.classList.remove('selected'));
+  $('selection-bar').classList.add('hidden');
+  $('composer-bar').classList.remove('hidden');
+  // Restore whichever composer bar was in use before selecting.
+  $('reply-bar').classList.toggle('hidden', !replyTarget);
+  $('edit-bar').classList.toggle('hidden', !editTarget);
+}
+function toggleSelect(id) {
+  if (!selecting || !msgStore[id]) return;
+  if (selectedIds.has(id)) selectedIds.delete(id);
+  else selectedIds.add(id);
+  updateSelectionUI();
+}
+function updateSelectionUI() {
+  document.querySelectorAll('#messages .msg').forEach((el) => {
+    el.classList.toggle('selected', selectedIds.has(el.dataset.msgId));
+  });
+  const count = selectedIds.size;
+  $('sel-count').textContent = count + ' selected';
+  $('sel-delete-you').disabled = count === 0;
+  const allMine = count > 0 && [...selectedIds].every((id) => {
+    const rec = msgStore[id];
+    return rec && rec.who === 'me' && !rec.blocked;
+  });
+  $('sel-delete-everyone').classList.toggle('hidden', !allMine);
+}
+function deleteSelectedForYou() {
+  const ids = [...selectedIds];
+  if (!ids.length) return;
+  // Local only: the partner still sees these. Persisted per room so
+  // history replay/reload here cannot bring them back; the saved-chat
+  // copy drops them via removeMessages -> syncSavedChat.
+  rememberDeletedForMe(ids);
+  removeMessages(ids);
+  exitSelection();
+}
+function deleteSelectedForEveryone() {
+  const ids = [...selectedIds];
+  if (!ids.length) return;
+  if (!wsReady) {
+    toast('Connection lost — delete for everyone needs a connection.');
+    return; // stay in selection mode
+  }
+  showModal('Delete for everyone?',
+    ids.length === 1
+      ? 'This message will be deleted for both of you, completely. This cannot be undone.'
+      : 'These ' + ids.length + ' messages will be deleted for both of you, completely. This cannot be undone.',
+    [
+      { label: 'Delete', danger: true, fn: () => {
+          send({ type: 'delete_messages', messageIds: ids });
+          rememberDeletedForMe(ids); // resume-race guard, as on the echo
+          removeMessages(ids);      // optimistic; the echo is a no-op
+          exitSelection();
+        } },
+      { label: 'Cancel', fn: () => {} }, // stays in selection mode
+    ]);
+}
+$('sel-cancel').onclick = exitSelection;
+$('sel-delete-you').onclick = deleteSelectedForYou;
+$('sel-delete-everyone').onclick = deleteSelectedForEveryone;
 function systemMsg(text, warn, left) {
   const el = document.createElement('div');
   el.className = 'sys' + (warn ? ' warn' : '') + (left ? ' left' : '');
@@ -2343,7 +3074,14 @@ function stopTyping() {
 function sendMessage() {
   const box = $('composer');
   const text = box.value.trim();
-  if (!text || !inChat) return;
+  if (!inChat || selecting) return;
+  if (editTarget) {
+    if (!text) { toast('Message cannot be empty.'); return; }
+    saveEdit(text); // send button saves while editing
+    if (document.activeElement === $('btn-send')) box.focus({ preventScroll: true });
+    return;
+  }
+  if (!text) return;
   const id = newMessageId();
   const reply = replyTarget;
   const payload = { type: 'message', text, id };
@@ -2356,6 +3094,7 @@ function sendMessage() {
     // Waiting for the ack alone left no label at all whenever the ack
     // was lost to a socket drop.
     status: 'sent',
+    at: new Date().toISOString(), // estimate; message_ack brings server time
     quote: reply ? { id: reply.id, text: reply.text, mine: reply.who === 'me' } : undefined,
   });
   clearReply();
@@ -2447,7 +3186,10 @@ document.addEventListener('pointerdown', (e) => {
   closeChatMenu();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeChatMenu();
+  if (e.key !== 'Escape') return;
+  closeChatMenu();
+  if (menuFor) closeMsgMenu();
+  else if (selecting) exitSelection();
 });
 // Leave the chat/search and go home, resetting now rather than only
 // when 'ended' arrives: inChat/currentRoomId and the old stream used
@@ -2547,6 +3289,9 @@ function currentChatTranscript() {
     if (!rec || rec.blocked) return;
     const entry = { who: rec.who, text: rec.text };
     if (rec.quote && rec.quote.text) entry.quote = rec.quote.text;
+    if (rec.quote && rec.quote.deleted) entry.quoteDeleted = true;
+    if (rec.edited) entry.edited = true;
+    if (rec.at) entry.at = rec.at;
     const reactions = [rec.mine, rec.theirs].filter(Boolean);
     if (reactions.length) entry.reactions = reactions.join(' ');
     messages.push(entry);
@@ -2718,7 +3463,7 @@ function renderSavedDetail(id) {
     el.className = 'msg ' + (m.who === 'me' ? 'me' : 'them');
     if (m.quote) {
       const q = document.createElement('div');
-      q.className = 'quote';
+      q.className = 'quote' + (m.quoteDeleted ? ' deleted' : '');
       q.textContent = m.quote;
       el.appendChild(q);
     }
@@ -2733,6 +3478,12 @@ function renderSavedDetail(id) {
       el.appendChild(badge);
     }
     box.appendChild(el);
+    if (m.edited) {
+      const label = document.createElement('span');
+      label.className = 'msg-meta ' + (m.who === 'me' ? 'me' : 'them');
+      label.textContent = [formatMsgTime(m.at), 'Edited'].filter(Boolean).join(' · ');
+      box.appendChild(label);
+    }
   });
 }
 $('btn-saved').onclick = () => {
