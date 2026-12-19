@@ -70,16 +70,30 @@
   .brand small{display:block;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.02em;}
   /* Live "● N online" count (landing header + chat header) */
   .online-line{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--green-dark);}
-  .online-line .odot{width:8px;height:8px;border-radius:50%;background:#22b573;flex:0 0 auto;}
+  /* The green online dot blinks continuously (owner's spec), on the
+     home header and in the chat header alike. */
+  .online-line .odot{width:8px;height:8px;border-radius:50%;background:#22b573;flex:0 0 auto;
+    animation:odot-blink 1.6s ease-in-out infinite;}
+  @keyframes odot-blink{
+    0%,100%{opacity:1;transform:scale(1);}
+    50%{opacity:.3;transform:scale(.78);}
+  }
   .brand .online-line{margin-top:1px;}
   .backbtn{border:none;background:none;font-size:22px;cursor:pointer;color:var(--ink);padding:4px 8px 4px 0;}
   /* Day/night toggle, top-right of the home header. Drawn SVG icons
      (not emoji): the moon shows in night/dark mode, the sun in day mode. */
-  .theme-toggle{margin-left:auto;flex:0 0 auto;width:42px;height:42px;border-radius:12px;
+  .theme-toggle{flex:0 0 auto;width:42px;height:42px;border-radius:12px;
     border:1.5px solid var(--line);background:var(--card);color:var(--ink);
     display:flex;align-items:center;justify-content:center;cursor:pointer;}
   .theme-toggle:hover{border-color:var(--green);color:var(--green-dark);}
   .theme-toggle svg{width:21px;height:21px;display:none;}
+  /* Saved-chats (bookmark) button, immediately left of the day/night
+     toggle in the home header; same drawn-SVG style, theme-aware. */
+  .saved-toggle{margin-left:auto;flex:0 0 auto;width:42px;height:42px;border-radius:12px;
+    border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .saved-toggle:hover{border-color:var(--green);color:var(--green-dark);}
+  .saved-toggle svg{width:20px;height:20px;display:block;}
   html[data-theme="dark"] .theme-toggle .icon-moon{display:block;}
   html:not([data-theme="dark"]) .theme-toggle .icon-sun{display:block;}
   .pagetitle{font-size:22px;font-weight:800;letter-spacing:-.02em;}
@@ -161,10 +175,58 @@
 
   /* chat */
   #view-chat{flex:1;display:flex;flex-direction:column;min-height:0;}
-  .chat-head{display:flex;align-items:center;gap:8px;padding-bottom:12px;}
-  .chat-head .who{flex:1;font-weight:800;font-size:16px;}
-  .chat-head .who small{display:block;font-weight:600;color:var(--muted);font-size:12px;}
-  .chat-head .who .online-line{margin-top:1px;}
+  /* Chat header: a rounded bar across the top (owner's reference
+     layout) — two overlapping circles (green + red, same in both
+     themes), "Chatting with a stranger" title, blinking green dot +
+     online count and status below it, three-dot menu on the right.
+     Theme-aware via the card/line/ink variables: light bar with dark
+     text in day mode, dark bar with light text in night mode. */
+  .chat-head{position:relative;display:flex;align-items:center;gap:11px;
+    background:var(--card);border:1px solid var(--line);border-radius:20px;
+    padding:10px 8px 10px 14px;margin-bottom:12px;
+    box-shadow:0 2px 10px var(--shadow);}
+  .chat-circles{display:flex;flex:0 0 auto;}
+  .chat-circles .cc{width:30px;height:30px;border-radius:50%;border:2px solid var(--card);}
+  .chat-circles .cc.green{background:#0fa47a;}
+  .chat-circles .cc.red{background:#f4536a;margin-left:-11px;}
+  .chat-head .who{flex:1;min-width:0;font-weight:800;font-size:16px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .chat-head .who .sub-line{display:flex;align-items:center;gap:7px;margin-top:1px;}
+  .chat-head .who .online-line{font-size:12px;}
+  .chat-head .who .chat-status{font-weight:600;color:var(--muted);font-size:12px;}
+  .chat-menu-btn{flex:0 0 auto;width:40px;height:40px;border:none;border-radius:13px;
+    background:var(--green-soft);color:var(--ink);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;}
+  .chat-menu-btn:hover{color:var(--green-dark);}
+  .chat-menu-btn svg{width:20px;height:20px;display:block;}
+  /* Three-dot dropdown (theme-aware card): End chat / Report stranger /
+     Block stranger / Save chat on this phone / divider / Dark mode
+     toggle. No Sound option (owner's spec). */
+  .chat-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:58;
+    width:min(300px,86vw);background:var(--card);border:1px solid var(--line);
+    border-radius:18px;box-shadow:0 14px 36px rgba(10,40,30,.24);padding:8px;}
+  .chat-menu .menu-item{display:flex;align-items:center;gap:13px;width:100%;
+    border:none;background:none;cursor:pointer;text-align:left;color:var(--ink);
+    font-size:15.5px;font-weight:600;padding:12px 12px;border-radius:12px;
+    font-family:inherit;}
+  .chat-menu .menu-item:hover{background:var(--green-soft);}
+  .chat-menu .menu-item:disabled{opacity:.4;cursor:not-allowed;}
+  .chat-menu .menu-item:disabled:hover{background:none;}
+  .chat-menu .menu-item.danger{color:var(--danger);}
+  .chat-menu .menu-item svg{width:20px;height:20px;flex:0 0 auto;display:block;}
+  .chat-menu .menu-divider{border-top:1px solid var(--line);margin:7px 6px;}
+  .chat-menu .menu-item .switch{margin-left:auto;flex:0 0 auto;position:relative;
+    width:50px;height:29px;}
+  .chat-menu .menu-item .switch input{position:absolute;opacity:0;inset:0;
+    width:100%;height:100%;margin:0;cursor:pointer;z-index:2;}
+  .chat-menu .menu-item .switch .track{position:absolute;inset:0;border-radius:999px;
+    background:#b9c6bf;transition:background .15s;}
+  html[data-theme="dark"] .chat-menu .menu-item .switch .track{background:#2c4438;}
+  .chat-menu .menu-item .switch .track::after{content:'';position:absolute;top:3px;left:3px;
+    width:23px;height:23px;border-radius:50%;background:#fff;
+    box-shadow:0 1px 4px rgba(0,0,0,.25);transition:transform .15s;}
+  .chat-menu .menu-item .switch input:checked + .track{background:var(--green);}
+  .chat-menu .menu-item .switch input:checked + .track::after{transform:translateX(21px);}
   .messages{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:8px;
     padding:6px 2px 12px;min-height:0;}
   .msg{max-width:80%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:1.45;
@@ -184,12 +246,14 @@
   .msg .not-sent{display:block;font-size:11.5px;font-weight:700;margin-top:4px;
     color:var(--danger-line);}
   .msg.me .not-sent{color:#ffd9d4;}
-  /* Text status under my latest message (no tick icons): "Sent" once
-     the server accepted it (partner away = buffered), "Seen" once the
-     partner's browser received it. White on the green bubble in both
-     themes; only the latest own message carries the label. */
-  .msg .msg-status{display:block;text-align:right;font-size:11px;font-weight:600;
-    line-height:1.3;margin-top:3px;color:rgba(255,255,255,.82);}
+  /* Text status BELOW my latest bubble, Messenger-style (no tick
+     icons): "Sent" once the server accepted it (partner away =
+     buffered), "Seen" once the partner's browser received it. Small
+     muted gray, right-aligned under the bubble (a sibling element in
+     the message list, not inside the bubble); var(--muted) keeps it
+     readable in both themes. Only the latest own message has one. */
+  .msg-status{align-self:flex-end;text-align:right;font-size:11.5px;font-weight:600;
+    line-height:1.3;margin:-5px 4px 0 0;color:var(--muted);}
   /* Quoted original inside a reply bubble */
   .msg .quote{background:rgba(20,60,45,.07);border-left:3px solid var(--green);
     border-radius:8px;padding:6px 9px;margin-bottom:7px;font-size:13px;line-height:1.4;
@@ -316,6 +380,19 @@
   .modal .row{display:flex;gap:8px;}
   .modal .row .btn{flex:1;padding:12px;font-size:14.5px;}
 
+  /* Saved chats (this browser only — localStorage, never the server) */
+  .saved-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+    border:none;background:none;cursor:pointer;color:var(--ink);font-family:inherit;
+    padding:13px 2px;border-bottom:1px solid var(--line);}
+  .saved-item:last-child{border-bottom:none;}
+  .saved-item .meta{flex:1;min-width:0;}
+  .saved-item .when{font-weight:700;font-size:14.5px;}
+  .saved-item .preview{color:var(--muted);font-size:13px;margin-top:2px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .saved-item .chev{color:var(--muted);font-size:20px;flex:0 0 auto;}
+  .saved-transcript{display:flex;flex-direction:column;gap:8px;}
+  .saved-transcript .msg{cursor:default;user-select:text;-webkit-user-select:text;}
+
   /* Ban / suspension page (shown instead of the site while banned) */
   .ban-wrap{text-align:center;padding-top:8px;}
   .ban-circles{display:flex;align-items:center;justify-content:center;gap:26px;margin:14px 0 10px;}
@@ -364,6 +441,9 @@
       <div class="logo">NS</div>
       <div class="brand">Nawabian Strangers<small>Anonymous stranger chat</small>
         <span class="online-line hidden" id="home-online"><span class="odot"></span><span class="online-count"></span>&nbsp;online</span></div>
+      <button class="saved-toggle" id="btn-saved" type="button" aria-label="Saved chats" title="Saved chats">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      </button>
       <button class="theme-toggle" id="btn-theme" type="button" aria-label="Toggle day / night mode">
         <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -419,7 +499,8 @@
 
     <p class="note">Chats are deleted when they end. The only exceptions are a chat
       you report and messages with sexual or abusive language, which are flagged
-      and saved so we can review them and act on them.</p>
+      and saved so we can review them and act on them. A chat you save from
+      the ⋮ menu stays only in your own browser.</p>
 
     <div class="card">
       <div class="pool-label">Who do you want to meet?</div>
@@ -472,6 +553,10 @@
         our admin team; reporting does not ban anyone automatically. After
         reviewing, the admin may suspend or ban users who break these rules.
         Bans may apply to your connection and browser identity.</p>
+      <p>You can also <strong>block</strong> the person you are chatting with from
+        the chat menu: the chat ends, any friendship with them is removed, and
+        you will not be matched with them again. Blocking is not a report and
+        does not punish the other person.</p>
       <p>Messages containing sexual or abusive language are automatically flagged:
         the sender is warned, and the message is saved for admin review. Repeated
         violations lead to an automatic ban, and the admin may also ban you after
@@ -483,15 +568,22 @@
         friends and chat again later. This is always mutual — nobody can add you
         without your agreement — and your real identity is never revealed by us.
         Anything you choose to tell a stranger is your own responsibility.</p>
-      <h2>6. Safety</h2>
+      <h2>6. Saving a chat on your phone</h2>
+      <p>From the chat menu you can save the current chat <strong>on your own
+        phone/browser only</strong>. Saved chats are stored in your browser,
+        are never sent to or stored on our server, and you can view or delete
+        them any time from the bookmark icon on the home page. Clearing your
+        browser data deletes them. Please do not share a saved chat in a way
+        that harms the other person.</p>
+      <h2>7. Safety</h2>
       <p>You are talking to strangers. Never share personal information, never send
         money, and leave any conversation that makes you uncomfortable. If you are
         in distress, contact Kaan Pete Roi on 09612-119911, or call 999 in an emergency.</p>
-      <h2>7. Availability</h2>
+      <h2>8. Availability</h2>
       <p>The service is provided “as is”, free of charge, with no guarantee of
         availability, matching speed, or that another user will behave. We may
         change or discontinue the service at any time.</p>
-      <h2>8. Changes</h2>
+      <h2>9. Changes</h2>
       <p>We may update these terms. Continuing to use the service after a change
         means you accept the updated terms.</p>
     </div>
@@ -529,6 +621,16 @@
         pairing needed to show whether a friend is online and to deliver invites.
         Clearing your browser data removes your local copy; a reconnect code can
         restore a friendship.</p>
+      <h2>Blocks</h2>
+      <p>If you block someone from the chat menu, we store the pairing of your
+        anonymous browser ID and theirs on our server, so the matching system
+        never pairs you again and any friendship between you is removed. No
+        name or identity is involved, and the other person is not told.</p>
+      <h2>Chats you save on your phone</h2>
+      <p>“Save chat on this phone” stores that chat <strong>only in your own
+        browser</strong> (localStorage). It is never sent to or stored on our
+        server or database, we cannot see it, and deleting it (or clearing
+        your browser data) removes it completely.</p>
       <h2>Technical data</h2>
       <p>Like any website, our server sees your IP address while you are connected.
         It is used to run the service and to enforce suspensions and bans, not to
@@ -547,10 +649,32 @@
   <!-- ============ CHAT ============ -->
   <section id="view-chat" class="hidden">
     <div class="chat-head">
-      <button class="backbtn" id="btn-chat-back" aria-label="Leave">&#8249;</button>
-      <div class="who"><span id="chat-who">Stranger</span><small id="chat-status">Connecting…</small>
-        <span class="online-line hidden" id="chat-online"><span class="odot"></span><span class="online-count"></span>&nbsp;online</span></div>
-      <button class="iconbtn" id="btn-report">Report</button>
+      <span class="chat-circles" aria-hidden="true"><span class="cc green"></span><span class="cc red"></span></span>
+      <div class="who"><span id="chat-who">Chatting with a stranger</span>
+        <span class="sub-line"><span class="online-line hidden" id="chat-online"><span class="odot"></span><span class="online-count"></span>&nbsp;online</span><span class="chat-status" id="chat-status">Connecting…</span></span></div>
+      <button class="chat-menu-btn" id="btn-chat-menu" type="button" aria-label="Chat menu" aria-haspopup="menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
+      </button>
+      <div class="chat-menu hidden" id="chat-menu" role="menu">
+        <button class="menu-item" id="menu-end" type="button" role="menuitem">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          End chat</button>
+        <button class="menu-item danger" id="menu-report" type="button" role="menuitem">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+          <span id="menu-report-label">Report stranger</span></button>
+        <button class="menu-item danger" id="menu-block" type="button" role="menuitem">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/></svg>
+          <span id="menu-block-label">Block stranger</span></button>
+        <button class="menu-item" id="menu-save" type="button" role="menuitem">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          Save chat on this phone</button>
+        <div class="menu-divider"></div>
+        <label class="menu-item" id="menu-dark-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          Dark mode
+          <span class="switch"><input type="checkbox" id="menu-dark-toggle" aria-label="Dark mode"><span class="track"></span></span>
+        </label>
+      </div>
     </div>
 
     <div id="chat-searching" class="center hidden">
@@ -571,6 +695,27 @@
         <textarea id="composer" rows="1" maxlength="1000" placeholder="Type a message"></textarea>
         <button class="sendbtn" id="btn-send" aria-label="Send"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.85 12 3.4 3.6l-.01 6.53L17 12 3.39 13.87z"/></svg></button>
       </div>
+    </div>
+  </section>
+
+  <!-- ============ SAVED CHATS (this browser only) ============ -->
+  <section id="view-saved" class="hidden">
+    <header class="top">
+      <button class="backbtn" id="btn-saved-back" aria-label="Back">&#8249;</button>
+      <div class="pagetitle" id="saved-title">Saved chats</div>
+    </header>
+    <div class="card" id="saved-list-card">
+      <div id="saved-list"></div>
+      <p class="note" id="saved-empty" style="margin:0">No saved chats yet. During a chat,
+        open the ⋮ menu and tap “Save chat on this phone” — saved chats stay
+        only in this browser, never on our server.</p>
+    </div>
+    <div id="saved-detail" class="hidden">
+      <p class="note" id="saved-detail-when"></p>
+      <div class="card">
+        <div class="saved-transcript" id="saved-transcript"></div>
+      </div>
+      <button class="btn danger" id="btn-saved-delete" type="button">Delete this saved chat</button>
     </div>
   </section>
 
@@ -647,10 +792,23 @@
    Production example:        wss://nawabian-strangers-backend.onrender.com
    ================================================================ */
 const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
+// Frontend build, sent in hello. If the server expects a newer build it
+// replies {type:'reload_required'} and this page reloads itself once —
+// a stale cached copy (GitHub Pages max-age, phone browser cache) must
+// not silently run old code: that is how "Seen" never flipped and the
+// Sent/Seen label never showed in live testing. Bump together with
+// MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
+// reach everyone.
+const FRONTEND_VERSION = '2026-12-19-sent-seen-menu';
 
-// ---------- local storage (anonymous id + saved friends only; never chats) ----------
+// ---------- local storage ----------
+// Anonymous id + saved friends. Chats are never stored — except a chat
+// the user explicitly saves via "Save chat on this phone", which lives
+// ONLY in this browser's localStorage (ns_saved_chats) and is never
+// sent to the server (see the saved-chats section below).
 const LS_ID = 'ns_client_id';
 const LS_FRIENDS = 'ns_friends';
+const LS_SAVED_CHATS = 'ns_saved_chats';
 function getClientId() {
   let id = localStorage.getItem(LS_ID);
   if (!id) {
@@ -675,6 +833,17 @@ function applyTheme(theme) {
   else document.documentElement.removeAttribute('data-theme');
 }
 applyTheme(localStorage.getItem(LS_THEME) === 'dark' ? 'dark' : 'light');
+function isDarkTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'dark';
+}
+// Single place that changes the theme: applies it, saves the choice,
+// and keeps the chat menu's Dark mode switch in sync.
+function setTheme(theme) {
+  applyTheme(theme);
+  localStorage.setItem(LS_THEME, theme);
+  const toggle = document.getElementById('menu-dark-toggle');
+  if (toggle) toggle.checked = theme === 'dark';
+}
 
 // ---------- state ----------
 let ws = null;
@@ -710,7 +879,7 @@ let banInfo = null;            // enforcement data while the ban page is shown
 let banCountdownTimer = null;  // 1s ticker for the ban page countdown
 
 const $ = (id) => document.getElementById(id);
-const views = ['home', 'rules', 'terms', 'privacy', 'chat', 'ban'];
+const views = ['home', 'rules', 'terms', 'privacy', 'chat', 'saved', 'ban'];
 let currentView = 'home';
 let prevView = 'home';
 function show(view) {
@@ -774,7 +943,8 @@ function connect() {
     wsReady = true;
     reconnectDelay = 1000;
     clearTimeout(disconnectNoticeTimer);
-    send({ type: 'hello', clientId: getClientId() });
+    send({ type: 'hello', clientId: getClientId(), version: FRONTEND_VERSION });
+    flushSeen(); // receipts held while the socket was down
   };
   ws.onmessage = (ev) => {
     let msg;
@@ -827,25 +997,31 @@ function send(obj) {
 }
 
 // Tell the server I received these partner messages, so their status
-// label flips from "Sent" to "Seen". While this tab is hidden the ids
-// are held and flushed when the user returns to the browser.
+// label flips from "Sent" to "Seen". The ids are held while this tab is
+// hidden (not actually seen yet) AND while the socket is down
+// (reconnecting after a background drop) — previously a flush during
+// reconnect cleared the queue and send() silently dropped it, so the
+// partner stayed on "Sent" forever. Held ids flush on return to the
+// browser and on socket (re)open, after hello (same connection, so the
+// server has registered us before it processes the receipt).
 function sendSeen(ids) {
   const list = (ids || []).filter((id) => typeof id === 'string' && id);
   if (!list.length) return;
-  if (document.hidden) {
+  if (document.hidden || !wsReady) {
     list.forEach((id) => { if (!pendingSeenIds.includes(id)) pendingSeenIds.push(id); });
     return;
   }
   send({ type: 'seen', ids: list });
 }
 function flushSeen() {
-  if (!pendingSeenIds.length || document.hidden) return;
+  if (!pendingSeenIds.length || document.hidden || !wsReady) return;
   const ids = pendingSeenIds;
   pendingSeenIds = [];
   send({ type: 'seen', ids });
 }
-// Render the "Sent" / "Seen" text label on my latest own (non-blocked)
-// message only, Messenger-style; earlier labels are removed.
+// Render the "Sent" / "Seen" text label below my latest own
+// (non-blocked) bubble only, Messenger-style (sibling element after
+// the bubble, right-aligned under it); earlier labels are removed.
 function refreshStatusLabel() {
   document.querySelectorAll('.msg-status').forEach((el) => el.remove());
   const mine = document.querySelectorAll('.msg.me:not(.blocked)');
@@ -856,7 +1032,7 @@ function refreshStatusLabel() {
   const label = document.createElement('span');
   label.className = 'msg-status';
   label.textContent = rec.status === 'seen' ? 'Seen' : 'Sent';
-  last.appendChild(label);
+  last.after(label); // below the bubble, not inside it
 }
 
 function handle(msg) {
@@ -879,6 +1055,20 @@ function handle(msg) {
         setChatStatus('Chat ended');
       }
       break;
+    case 'reload_required': {
+      // This page is a stale cached build; the server expects a newer
+      // one. Reload once to pick it up (a chat in progress resumes via
+      // the server's grace period). The sessionStorage guard stops a
+      // reload loop if the cache still serves the old page afterwards.
+      try {
+        const key = 'ns_reloaded_for_' + (msg.version || '');
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1');
+          location.reload();
+        }
+      } catch { /* storage unavailable: stay on this build */ }
+      break;
+    }
     case 'presence':
       syncFriends(msg.friends);
       break;
@@ -895,12 +1085,20 @@ function handle(msg) {
       $('chat-main').classList.add('hidden');
       $('searching-text').textContent = msg.pool === 'nawabian'
         ? 'Looking for a Nawabian stranger…' : 'Looking for a stranger worldwide…';
+      $('chat-who').textContent = 'Searching…';
       setChatStatus('Searching…');
       break;
 
     case 'search_cancelled':
     case 'ended':
       searching = false; inChat = false;
+      currentRoomId = null;
+      // Clear the old stream so leaving and re-entering never shows a
+      // stuck intro/system line from the previous chat at the top.
+      $('messages').innerHTML = '';
+      msgStore = {};
+      pendingSeenIds = [];
+      hideTyping(); clearBanner(); removeStayCard();
       clearDraft(); updateComposer();
       show('home');
       break;
@@ -945,15 +1143,23 @@ function handle(msg) {
       $('chat-searching').classList.add('hidden');
       $('chat-main').classList.remove('hidden');
       updateComposer();
+      // Intro line only for a genuinely new chat with an empty stream:
+      // never on resume (silent, as designed) and never duplicated on
+      // top of an existing stream after leaving/re-entering.
+      const showIntro = !msg.resumed && !$('messages').children.length;
       if (msg.via === 'friend') {
         const f = loadFriends().find((x) => x.pairId === currentPairId);
-        $('chat-who').textContent = f ? f.nickname : 'Friend';
-        if (!msg.resumed) {
+        $('chat-who').textContent = 'Chatting with ' + (f ? f.nickname : 'a friend');
+        $('menu-report-label').textContent = 'Report friend';
+        $('menu-block-label').textContent = 'Block friend';
+        if (showIntro) {
           systemMsg('You are now chatting with your friend. Say hello!');
         }
       } else {
-        $('chat-who').textContent = 'Stranger';
-        if (!msg.resumed) {
+        $('chat-who').textContent = 'Chatting with a stranger';
+        $('menu-report-label').textContent = 'Report stranger';
+        $('menu-block-label').textContent = 'Block stranger';
+        if (showIntro) {
           systemMsg(msg.pool === 'nawabian'
             ? 'You are now chatting with a random Nawabian stranger.'
             : 'You are now chatting with a random stranger.');
@@ -1105,6 +1311,27 @@ function handle(msg) {
       toast('Report submitted. Our team will review it.');
       show('home');
       break;
+
+    case 'blocked': {
+      // Server recorded the block (never matched again) and ended the
+      // chat. If they were a friend, the friendship is gone too: drop
+      // the local entry (the presence push also marks it stale).
+      inChat = false; searching = false;
+      currentRoomId = null;
+      if (msg.pairId) {
+        saveFriends(loadFriends().filter((x) => x.pairId !== msg.pairId));
+        renderFriends();
+      }
+      currentPairId = null;
+      $('messages').innerHTML = '';
+      msgStore = {};
+      pendingSeenIds = [];
+      hideTyping(); clearBanner(); removeStayCard();
+      clearDraft(); updateComposer();
+      toast('Blocked. You will not be matched with them again.');
+      show('home');
+      break;
+    }
 
     case 'banned':
     case 'suspended':
@@ -1287,6 +1514,7 @@ function addMsg(text, who, opts) {
   el.appendChild(replyBtn);
   const rec = {
     text, who, el,
+    quote: opts.quote || null,
     status: who === 'me' ? (opts.status || null) : null, // 'sent' | 'seen' | null
     mine: (opts.reactions && opts.reactions.mine) || null,
     theirs: (opts.reactions && opts.reactions.theirs) || null,
@@ -1295,6 +1523,10 @@ function addMsg(text, who, opts) {
   renderReactionBadge(rec);
   attachBubbleGestures(el, id);
   $('messages').appendChild(el);
+  // Keep the Sent/Seen label on my latest own message immediately, not
+  // only when the ack arrives (a lost ack must not leave the label
+  // stuck on an earlier bubble or missing entirely).
+  if (who === 'me') refreshStatusLabel();
   scrollMessages();
   if (who === 'me') myMsgCount++; else themMsgCount++;
   if (!replayingHistory) maybeShowStayCard();
@@ -1556,7 +1788,12 @@ function showChatOverCard() {
   const homeBtn = document.createElement('button');
   homeBtn.className = 'btn secondary';
   homeBtn.textContent = 'Home';
-  homeBtn.onclick = () => show('home');
+  homeBtn.onclick = () => {
+    // Leave no old stream behind to resurface on re-entry.
+    inChat = false; currentRoomId = null;
+    $('messages').innerHTML = ''; msgStore = {}; pendingSeenIds = [];
+    show('home');
+  };
   row.appendChild(homeBtn);
   const newBtn = document.createElement('button');
   newBtn.className = 'btn';
@@ -1614,7 +1851,7 @@ function promptNickname(pairId, code) {
           const friends = loadFriends();
           const f = friends.find((x) => x.pairId === pairId);
           if (f) { f.nickname = name; saveFriends(friends); }
-          if (currentPairId === pairId) $('chat-who').textContent = name;
+          if (currentPairId === pairId) $('chat-who').textContent = 'Chatting with ' + name;
           renderFriends();
         }
       } }],
@@ -1749,6 +1986,7 @@ $('btn-start-chatting').onclick = () => {
     $('chat-searching').classList.remove('hidden');
     $('chat-main').classList.add('hidden');
     $('searching-text').textContent = 'Connecting to the server… (first connection can take up to a minute)';
+    $('chat-who').textContent = 'Connecting…';
     setChatStatus('Connecting…');
     const wait = setInterval(() => {
       if (wsReady) { clearInterval(wait); send({ type: 'find', pool }); }
@@ -1777,6 +2015,11 @@ function sendMessage() {
   send(payload);
   addMsg(text, 'me', {
     id,
+    // Show "Sent" right away; message_ack confirms it, message_seen
+    // flips it to "Seen", and a contact-block clears it ("Not sent").
+    // Waiting for the ack alone left no label at all whenever the ack
+    // was lost to a socket drop.
+    status: 'sent',
     quote: reply ? { id: reply.id, text: reply.text, mine: reply.who === 'me' } : undefined,
   });
   clearReply();
@@ -1838,19 +2081,88 @@ $('btn-next').onclick = () => {
   msgStore = {};
   send({ type: 'next', pool }); // straight to searching for someone new
 };
-$('btn-chat-back').onclick = () => {
-  if (searching) send({ type: 'cancel_find' });
-  else if (inChat) send({ type: 'end' });
-  else show('home');
+// ---------- chat header menu (⋮) ----------
+// End chat / Report stranger / Block stranger / Save chat on this
+// phone / Dark mode toggle. (No Sound option — owner's spec.) Report
+// and Block act on the current partner, so they are disabled while
+// searching or after the chat ended; End chat also cancels a search.
+function closeChatMenu() {
+  $('chat-menu').classList.add('hidden');
+  $('btn-chat-menu').setAttribute('aria-expanded', 'false');
+}
+function openChatMenu() {
+  $('menu-dark-toggle').checked = isDarkTheme();
+  $('menu-report').disabled = !inChat;
+  $('menu-block').disabled = !inChat;
+  $('menu-save').disabled = !inChat && !$('messages').querySelector('.msg');
+  $('chat-menu').classList.remove('hidden');
+  $('btn-chat-menu').setAttribute('aria-expanded', 'true');
+}
+$('btn-chat-menu').onclick = (e) => {
+  e.stopPropagation();
+  if ($('chat-menu').classList.contains('hidden')) openChatMenu();
+  else closeChatMenu();
 };
-$('btn-report').onclick = () => {
+document.addEventListener('pointerdown', (e) => {
+  if ($('chat-menu').classList.contains('hidden')) return;
+  if (e.target.closest && (e.target.closest('#chat-menu')
+      || e.target.closest('#btn-chat-menu'))) return;
+  closeChatMenu();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeChatMenu();
+});
+// Leave the chat/search and go home, resetting now rather than only
+// when 'ended' arrives: inChat/currentRoomId and the old stream used
+// to survive leaving, so re-entering could resurrect the previous
+// chat's intro line at the top (and a late resume could be mistaken
+// for the same room).
+function endChatToHome() {
+  closeChatMenu();
+  if (searching) send({ type: 'cancel_find' });
+  else if (inChat) {
+    send({ type: 'end' });
+    inChat = false;
+    currentRoomId = null;
+    $('messages').innerHTML = '';
+    msgStore = {};
+    pendingSeenIds = [];
+    hideTyping(); clearBanner(); removeStayCard();
+    clearDraft(); updateComposer();
+    show('home');
+  } else show('home');
+}
+$('menu-end').onclick = endChatToHome;
+$('menu-report').onclick = () => {
+  closeChatMenu();
   if (!inChat) { toast('You are not in a chat right now.'); return; }
-  showModal('Report this stranger?',
+  const who = currentPairId ? 'friend' : 'stranger';
+  showModal('Report this ' + who + '?',
     'The chat will be saved and sent to our team for review, and the chat will end. ' +
     'Reporting does not ban anyone automatically — our team decides after checking.', [
     { label: 'Report', danger: true, fn: () => send({ type: 'report' }) },
     { label: 'Cancel', fn: () => {} },
   ]);
+};
+$('menu-block').onclick = () => {
+  closeChatMenu();
+  if (!inChat) { toast('You are not in a chat right now.'); return; }
+  const who = currentPairId ? 'friend' : 'stranger';
+  showModal('Block this ' + who + '?',
+    'The chat will end and you will never be matched with them again' +
+    (currentPairId ? ', and they will be removed from your friends' : '') +
+    '. They will not be told. Blocking is not a report — to have our team ' +
+    'review rule-breaking, use Report instead.', [
+    { label: 'Block', danger: true, fn: () => send({ type: 'block' }) },
+    { label: 'Cancel', fn: () => {} },
+  ]);
+};
+$('menu-save').onclick = () => {
+  closeChatMenu();
+  saveCurrentChat();
+};
+$('menu-dark-toggle').onchange = (e) => {
+  setTheme(e.target.checked ? 'dark' : 'light');
 };
 
 $('btn-restore').onclick = () => {
@@ -1858,6 +2170,156 @@ $('btn-restore').onclick = () => {
   if (!code) { toast('Enter a reconnect code first.'); return; }
   if (!wsReady) { toast('Still connecting — try again in a moment.'); return; }
   send({ type: 'restore', code, clientId: getClientId() });
+};
+
+// ---------- saved chats (this browser only) ----------
+// "Save chat on this phone" copies the current transcript into
+// localStorage ONLY. It is never sent to the server or database (no
+// network call exists in this section), multiple chats can be saved
+// with their date/time, and they are viewable/deletable from the
+// bookmark icon on the home header. Clearing browser data deletes
+// them. Blocked (not-sent) bubbles are left out — the partner never
+// saw them, so they are not part of the conversation.
+const MAX_SAVED_CHATS = 50;
+function loadSavedChats() {
+  try {
+    const list = JSON.parse(localStorage.getItem(LS_SAVED_CHATS));
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
+function storeSavedChats(list) {
+  try {
+    localStorage.setItem(LS_SAVED_CHATS, JSON.stringify(list.slice(0, MAX_SAVED_CHATS)));
+    return true;
+  } catch { return false; } // storage full/unavailable
+}
+function saveCurrentChat() {
+  const messages = [];
+  document.querySelectorAll('#messages .msg').forEach((el) => {
+    const rec = msgStore[el.dataset.msgId];
+    if (!rec || rec.blocked) return;
+    const entry = { who: rec.who, text: rec.text };
+    if (rec.quote && rec.quote.text) entry.quote = rec.quote.text;
+    const reactions = [rec.mine, rec.theirs].filter(Boolean);
+    if (reactions.length) entry.reactions = reactions.join(' ');
+    messages.push(entry);
+  });
+  if (!messages.length) { toast('Nothing to save yet — say hello first!'); return; }
+  const friend = currentPairId
+    ? loadFriends().find((x) => x.pairId === currentPairId) : null;
+  const saved = {
+    id: newMessageId(),
+    at: new Date().toISOString(),
+    title: friend ? friend.nickname : 'Stranger',
+    via: currentVia || 'random',
+    pool: pool,
+    messages,
+  };
+  const list = loadSavedChats();
+  list.unshift(saved); // newest first
+  if (!storeSavedChats(list)) {
+    toast('Could not save — browser storage is full.');
+    return;
+  }
+  toast('Chat saved on this phone. Find it under the bookmark icon.');
+}
+let savedDetailId = null;
+function fmtSavedWhen(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  return d.toLocaleString([], {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+    hour: 'numeric', minute: '2-digit',
+  });
+}
+function renderSavedList() {
+  const list = loadSavedChats();
+  const box = $('saved-list');
+  box.innerHTML = '';
+  $('saved-empty').classList.toggle('hidden', list.length > 0);
+  $('saved-list-card').classList.remove('hidden');
+  $('saved-detail').classList.add('hidden');
+  $('saved-title').textContent = 'Saved chats';
+  savedDetailId = null;
+  list.forEach((saved) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'saved-item';
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    const when = document.createElement('span');
+    when.className = 'when';
+    when.textContent = (saved.title || 'Stranger') + ' · ' + fmtSavedWhen(saved.at);
+    const preview = document.createElement('span');
+    preview.className = 'preview';
+    const first = (saved.messages || [])[0];
+    preview.textContent = (saved.messages || []).length + ' messages'
+      + (first ? ' — ' + first.text : '');
+    meta.appendChild(when);
+    meta.appendChild(document.createElement('br'));
+    meta.appendChild(preview);
+    const chev = document.createElement('span');
+    chev.className = 'chev';
+    chev.textContent = '›';
+    btn.appendChild(meta);
+    btn.appendChild(chev);
+    btn.onclick = () => renderSavedDetail(saved.id);
+    box.appendChild(btn);
+  });
+}
+function renderSavedDetail(id) {
+  const saved = loadSavedChats().find((x) => x.id === id);
+  if (!saved) { renderSavedList(); return; }
+  savedDetailId = id;
+  $('saved-list-card').classList.add('hidden');
+  $('saved-detail').classList.remove('hidden');
+  $('saved-title').textContent = 'Saved chat';
+  $('saved-detail-when').textContent =
+    'With ' + (saved.title || 'Stranger') + ' · ' + fmtSavedWhen(saved.at)
+    + ' · saved only in this browser';
+  const box = $('saved-transcript');
+  box.innerHTML = '';
+  (saved.messages || []).forEach((m) => {
+    const el = document.createElement('div');
+    el.className = 'msg ' + (m.who === 'me' ? 'me' : 'them');
+    if (m.quote) {
+      const q = document.createElement('div');
+      q.className = 'quote';
+      q.textContent = m.quote;
+      el.appendChild(q);
+    }
+    const body = document.createElement('span');
+    body.textContent = m.text; // textContent only — no HTML injection
+    el.appendChild(body);
+    if (m.reactions) {
+      el.classList.add('has-reaction');
+      const badge = document.createElement('span');
+      badge.className = 'reaction-badge';
+      badge.textContent = m.reactions;
+      el.appendChild(badge);
+    }
+    box.appendChild(el);
+  });
+}
+$('btn-saved').onclick = () => {
+  renderSavedList();
+  show('saved');
+};
+$('btn-saved-back').onclick = () => {
+  if (savedDetailId) renderSavedList();
+  else show('home');
+};
+$('btn-saved-delete').onclick = () => {
+  if (!savedDetailId) return;
+  showModal('Delete this saved chat?',
+    'It is stored only in this browser, so deleting it here removes it completely.', [
+    { label: 'Delete', danger: true, fn: () => {
+        storeSavedChats(loadSavedChats().filter((x) => x.id !== savedDetailId));
+        renderSavedList();
+        toast('Saved chat deleted.');
+      } },
+    { label: 'Cancel', fn: () => {} },
+  ]);
 };
 
 // ---------- ban / suspension page ----------
@@ -1979,9 +2441,7 @@ $('btn-appeal').onclick = async () => {
 
 // ---------- theme toggle wiring ----------
 $('btn-theme').onclick = () => {
-  const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
-  applyTheme(dark ? 'dark' : 'light');
-  localStorage.setItem(LS_THEME, dark ? 'dark' : 'light');
+  setTheme(isDarkTheme() ? 'light' : 'dark');
 };
 
 // ---------- boot ----------
