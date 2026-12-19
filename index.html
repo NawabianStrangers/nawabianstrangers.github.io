@@ -414,20 +414,14 @@
     font-weight:700;flex:0 0 auto;transition:transform .15s ease;}
   .faq-item[open] summary .plus{transform:rotate(45deg);}
   .faq-item .faq-a{padding:0 16px 15px;color:var(--doc-ink);font-size:14.5px;line-height:1.6;}
-  .help-tabs{display:flex;gap:6px;background:var(--green-soft);border-radius:999px;
-    padding:5px;margin-bottom:16px;}
-  .help-tab{flex:1;border:none;background:none;cursor:pointer;border-radius:999px;
-    padding:10px 4px;font-size:13.5px;font-weight:700;color:var(--muted);font-family:inherit;}
-  .help-tab.selected{background:var(--card);color:var(--ink);
-    box-shadow:0 1px 5px var(--shadow);}
   .help-field{margin-bottom:14px;}
   .help-field label{display:block;font-size:14px;font-weight:700;margin-bottom:7px;}
   .help-field label .opt{color:var(--muted);font-weight:600;}
-  .help-field input,.help-field select,.help-field textarea{width:100%;
+  .help-field input,.help-field textarea{width:100%;
     border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:15px;
     font-family:inherit;background:var(--card);color:var(--ink);}
   .help-field textarea{resize:vertical;min-height:110px;}
-  .help-field input:focus,.help-field select:focus,.help-field textarea:focus{
+  .help-field input:focus,.help-field textarea:focus{
     outline:none;border-color:var(--green);}
   .help-count{text-align:right;color:var(--muted);font-size:12px;margin-top:4px;}
   .help-status{font-size:14px;line-height:1.55;margin-top:10px;}
@@ -634,8 +628,8 @@
         money, and leave any conversation that makes you uncomfortable. If you are
         in distress, contact Kaan Pete Roi on 09612-119911, or call 999 in an emergency.</p>
       <h2>8. Help Center messages</h2>
-      <p>You can write to us from the Help Center (contact, feature request or
-        report). Please do not include passwords or other private details in
+      <p>You can write to us from the Help Center about any problem, complaint
+        or suggestion. Please do not include passwords or other private details in
         your message. If you give an email address, we use it only to reply.</p>
       <h2>9. Availability</h2>
       <p>The service is provided “as is”, free of charge, with no guarantee of
@@ -699,8 +693,8 @@
         server or database, we cannot see it, and deleting it (or clearing
         your browser data) removes it completely.</p>
       <h2>Help Center messages</h2>
-      <p>Messages you send from the Help Center (contact, feature request or
-        report) are stored so our team can read and act on them in the admin
+      <p>Messages you send from the Help Center contact form are stored so
+        our team can read and act on them in the admin
         panel, together with your anonymous browser ID and IP address. An
         email address is optional; if you give one, it is shown only to our
         team and used only to reply to you.</p>
@@ -735,8 +729,6 @@
       <div class="help-chips">
         <button class="help-chip" type="button" data-help-chip="faq">Common questions</button>
         <button class="help-chip" type="button" data-help-chip="contact">Contact us</button>
-        <button class="help-chip" type="button" data-help-chip="feature">Request a feature</button>
-        <button class="help-chip" type="button" data-help-chip="report">Report</button>
       </div>
     </div>
 
@@ -782,25 +774,10 @@
 
     <div class="section-title" id="help-write-title">Write to us</div>
     <div class="card">
-      <p class="note" style="margin-top:0">For things the Report button in the chat cannot cover.
-        Reporting inside the chat is faster and saves the chat for us; a chat
-        that has ended is already deleted, so describe what happened.</p>
-      <div class="help-tabs" role="tablist" aria-label="Message type">
-        <button class="help-tab selected" type="button" data-help-type="contact">Contact us</button>
-        <button class="help-tab" type="button" data-help-type="feature">Request a feature</button>
-        <button class="help-tab" type="button" data-help-type="report">Report</button>
-      </div>
-      <div class="help-field hidden" id="help-category-row">
-        <label for="help-category">What happened?</label>
-        <select id="help-category">
-          <option>Harassment or abuse</option>
-          <option>Sexual content</option>
-          <option>Spam or advertising</option>
-          <option>Sharing personal details</option>
-          <option>Bug or technical problem</option>
-          <option>Something else</option>
-        </select>
-      </div>
+      <p class="note" style="margin-top:0">Any problem, complaint or suggestion —
+        write to us here. For rule-breaking in a chat, the Report button inside
+        the chat is faster and saves the chat for us; a chat that has ended is
+        already deleted, so describe what happened.</p>
       <div class="help-field">
         <label for="help-when">When did it happen? <span class="opt">(optional)</span></label>
         <input id="help-when" type="text" maxlength="100" placeholder="For example: today around 9 pm">
@@ -974,7 +951,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-19-help-browser-id';
+const FRONTEND_VERSION = '2026-12-19-help-contact-only';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -2748,26 +2725,10 @@ $('btn-appeal').onclick = async () => {
 // POSTs to the backend /help endpoint (the socket may not be needed);
 // submissions are stored server-side for admin review. The optional
 // email is used only to reply.
-let helpType = 'contact';
-function setHelpType(type) {
-  helpType = type;
-  document.querySelectorAll('[data-help-type]').forEach((b) => {
-    b.classList.toggle('selected', b.dataset.helpType === type);
-  });
-  $('help-category-row').classList.toggle('hidden', type !== 'report');
-}
-document.querySelectorAll('[data-help-type]').forEach((b) => {
-  b.onclick = () => setHelpType(b.dataset.helpType);
-});
 document.querySelectorAll('[data-help-chip]').forEach((b) => {
   b.onclick = () => {
-    const target = b.dataset.helpChip;
-    if (target === 'faq') {
-      $('help-faq-title').scrollIntoView({ behavior: 'smooth' });
-    } else {
-      setHelpType(target);
-      $('help-write-title').scrollIntoView({ behavior: 'smooth' });
-    }
+    const target = b.dataset.helpChip === 'faq' ? 'help-faq-title' : 'help-write-title';
+    $(target).scrollIntoView({ behavior: 'smooth' });
   };
 });
 $('help-description').addEventListener('input', (e) => {
@@ -2796,8 +2757,7 @@ $('btn-help-send').onclick = async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         clientId: getClientId(),
-        type: helpType,
-        category: helpType === 'report' ? $('help-category').value : null,
+        type: 'contact',
         when: $('help-when').value.trim(),
         description,
         email,
