@@ -315,7 +315,7 @@
   #messages.selecting .msg .menu-btn{display:none !important;}
   /* Long-press / hover-⋯ message menu: a floating card in the same
      style as the chat header menu, with a small time header. */
-  .msg-menu{position:fixed;z-index:57;width:224px;background:var(--card);
+  .msg-menu{position:fixed;z-index:57;width:248px;max-width:calc(100vw - 16px);background:var(--card);
     border:1px solid var(--line);border-radius:18px;
     box-shadow:0 14px 36px rgba(10,40,30,.24);padding:8px;}
   .msg-menu .msg-menu-head{font-size:12px;font-weight:700;color:var(--muted);
@@ -328,15 +328,23 @@
   .msg-menu .msg-menu-item.danger{color:var(--danger);}
   .msg-menu .msg-menu-item svg{width:20px;height:20px;flex:0 0 auto;display:block;}
   /* Selection bar replacing the composer while choosing messages to
-     delete: count, Cancel, Delete for you, Delete for everyone. */
-  .selection-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+     delete: count + Delete for you / Delete for everyone on ONE line
+     (no Cancel button — the phone back button or unmarking every
+     message leaves selection mode). */
+  .selection-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;
     background:var(--card);border:1.5px solid var(--line);border-radius:20px;
     padding:10px;margin-top:8px;}
-  .selection-bar .sel-count{font-weight:800;font-size:14.5px;
+  .selection-bar .sel-count{font-weight:800;font-size:14px;white-space:nowrap;
     margin-right:auto;padding-left:6px;}
   .selection-bar .sel-btn{border:1.5px solid var(--line);background:var(--card);
-    color:var(--ink);border-radius:999px;padding:9px 14px;font-size:13.5px;
-    font-weight:700;cursor:pointer;font-family:inherit;}
+    color:var(--ink);border-radius:999px;padding:9px 12px;font-size:13px;
+    font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;
+    flex:0 1 auto;min-width:0;}
+  @media (max-width:400px){
+    .selection-bar{gap:6px;padding:8px;}
+    .selection-bar .sel-count{font-size:12.5px;padding-left:2px;}
+    .selection-bar .sel-btn{padding:8px 9px;font-size:12px;}
+  }
   .selection-bar .sel-btn:hover{border-color:var(--green);color:var(--green-dark);}
   .selection-bar .sel-btn.danger{color:var(--danger);border-color:var(--danger-line);}
   .selection-bar .sel-btn:disabled{opacity:.45;cursor:not-allowed;}
@@ -354,14 +362,23 @@
     box-shadow:0 2px 6px rgba(20,60,45,.14);white-space:nowrap;}
   .msg.me .reaction-badge{right:8px;}
   .msg.them .reaction-badge{left:8px;}
-  /* Floating reaction picker (tap a bubble) */
-  .reaction-bar{position:fixed;z-index:55;display:flex;gap:2px;background:var(--card);
-    border:1px solid var(--line);border-radius:999px;padding:5px 7px;
-    box-shadow:0 8px 24px rgba(20,60,45,.22);}
-  .reaction-bar button{border:none;background:none;font-size:25px;line-height:1.15;
-    padding:3px 4px;border-radius:50%;cursor:pointer;}
-  .reaction-bar button:active{transform:scale(1.2);}
-  .reaction-bar button.mine{background:var(--green-soft);}
+  /* Reaction row INSIDE the long-press menu card (single tap shows
+     only the message time now; the old floating picker covered the
+     previous message's text). */
+  .msg-menu .msg-menu-reactions{display:flex;gap:2px;padding:2px 2px 6px;
+    border-bottom:1px solid var(--line);margin-bottom:4px;}
+  .msg-menu .msg-menu-reactions button{flex:1;border:none;background:none;
+    font-size:24px;line-height:1.2;padding:4px 0;border-radius:50%;
+    cursor:pointer;font-family:inherit;}
+  .msg-menu .msg-menu-reactions button:active{transform:scale(1.2);}
+  .msg-menu .msg-menu-reactions button.mine{background:var(--green-soft);}
+  /* Pixel-dissolve delete animation: the bubble fades/collapses while
+     a canvas overlay of its pixels drifts away (see dissolveBubble).
+     Selection/hover affordances never show on a dissolving bubble. */
+  .msg.dissolving{pointer-events:none;}
+  .msg.dissolving .select-check,.msg.dissolving .reply-btn,
+  .msg.dissolving .menu-btn{display:none !important;}
+  .dissolve-canvas{position:fixed;z-index:56;pointer-events:none;}
   /* Desktop reply affordance: a small circular reply-arrow button beside
      the bubble, shown only on hover-capable fine-pointer devices (mouse).
      Touch devices never see it — swipe-to-reply is their gesture. */
@@ -824,9 +841,10 @@
         It is used to run the service and to limit spam, never to suspend or
         ban you — punishment applies to your browser identity only, so people
         sharing your connection are never punished for your actions. It is not
-        used to identify you. We also count anonymous daily totals — how many browsers
-        visited and how many matches were made — to understand usage; these are
-        aggregate numbers, not profiles.</p>
+        used to identify you. We also count anonymous usage totals — how many
+        browsers visited today and in total, and how many matches were made —
+        to understand usage; the anonymous browser IDs behind the total are
+        kept only for that counting, never as profiles.</p>
       <h2>Children</h2>
       <p>This service is for adults (18+) only. We do not knowingly collect data
         from anyone under 18.</p>
@@ -884,7 +902,7 @@
       <details class="faq-item"><summary>Why was my message not sent?<span class="plus">+</span></summary>
         <p class="faq-a">Messages containing a link, phone number or email address are blocked to keep everyone anonymous, and your bubble is marked “Not sent”. Blocked attempts do not count as violations. Rephrase without the contact detail and send again.</p></details>
       <details class="faq-item"><summary>Can I edit or delete a message?<span class="plus">+</span></summary>
-        <p class="faq-a">Yes. Long-press a message (on a computer, hover and tap the ⋯ button) for Reply, Copy, Edit and Delete. You can edit your own messages — the other person sees the new text with an “Edited” label, never the original. Delete lets you select one or more messages: “Delete for you” removes them only from your view on this browser, while “Delete for everyone” (your own messages only) removes them for both of you completely, with nothing left behind. One exception: if a chat is reported, the copy our team reviews includes deleted messages and pre-edit originals, and abusive language counts as a violation when it is sent or edited in, even if you delete it afterwards.</p></details>
+        <p class="faq-a">Yes. Tap a message to see its time, double-tap for a ❤️, or long-press it (on a computer, hover and tap the ⋯ button) for reactions, Reply, Copy, Edit and Delete. You can edit your own messages — the other person sees the new text with an “Edited” label, never the original. Delete lets you select one or more messages: “Delete for you” removes them only from your view on this browser, while “Delete for everyone” (your own messages only) removes them for both of you completely, with nothing left behind. One exception: if a chat is reported, the copy our team reviews includes deleted messages and pre-edit originals, and abusive language counts as a violation when it is sent or edited in, even if you delete it afterwards.</p></details>
       <details class="faq-item"><summary>Can I talk about religion or politics?<span class="plus">+</span></summary>
         <p class="faq-a">You can discuss any topic respectfully. Harassment, threats, bullying and hate of any kind are against the rules, whatever the topic. If a conversation makes you uncomfortable, tap Next or block the person.</p></details>
       <details class="faq-item"><summary>Why am I suspended or banned?<span class="plus">+</span></summary>
@@ -979,7 +997,6 @@
       </div>
       <div class="selection-bar hidden" id="selection-bar">
         <span class="sel-count" id="sel-count">0 selected</span>
-        <button class="sel-btn" id="sel-cancel" type="button">Cancel</button>
         <button class="sel-btn" id="sel-delete-you" type="button">Delete for you</button>
         <button class="sel-btn danger hidden" id="sel-delete-everyone" type="button">Delete for everyone</button>
       </div>
@@ -1091,7 +1108,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-19-zzz-msg-actions';
+const FRONTEND_VERSION = '2026-12-19-zzzzz-admin-words-total';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -1183,12 +1200,12 @@ let stayCardShown = false;     // stay-in-touch card already shown in this chat
 let stayCardDismissed = false; // user tapped "No thanks" in this chat
 const STAY_CARD_MIN_EACH = 15; // show the card only once EACH side has sent at least this many messages
 let replayingHistory = false;  // suppress the stay card while replaying resumed history
-const REACTION_EMOJIS = ['❤️', '😆', '😮', '😢', '😡', '👍']; // tap-a-bubble picker (no "+" button)
+const REACTION_EMOJIS = ['❤️', '😆', '😮', '😢', '😡', '👍']; // long-press menu reaction row (no "+" button)
 let msgStore = {};             // messageId -> {text, who, el, mine, theirs} for reactions/replies
 let replyTarget = null;        // {id, text, who} being replied to, or null
-let reactionBarFor = null;     // messageId the open reaction bar belongs to
 let menuFor = null;            // messageId the open long-press menu belongs to
 let selecting = false;         // multi-select (delete) mode is active
+let selectionHistoryPushed = false; // a history entry backs selection mode (phone back exits it)
 let selectedIds = new Set();   // messageIds selected in delete mode
 let editTarget = null;         // {id} message being edited in the composer
 let draftStash = null;         // composer draft + reply parked while editing
@@ -1409,7 +1426,7 @@ function formatMsgTime(at) {
 // the bubbles, never inside them; rebuilt from msgStore each time.
 function refreshMetaLabels() {
   document.querySelectorAll('.msg-meta').forEach((el) => el.remove());
-  const mine = document.querySelectorAll('#messages .msg.me:not(.blocked)');
+  const mine = document.querySelectorAll('#messages .msg.me:not(.blocked):not(.dissolving)');
   const lastMine = mine[mine.length - 1];
   document.querySelectorAll('#messages .msg').forEach((el) => {
     const rec = msgStore[el.dataset.msgId];
@@ -1564,7 +1581,7 @@ function handle(msg) {
         $('messages').innerHTML = '';
         msgStore = {};
         clearReply();
-        closeReactionBar();
+        closeMsgMenu();
         clearDraft();
         clearBanner();
       }
@@ -1686,7 +1703,6 @@ function handle(msg) {
         msgStore[msg.id] = rec;
         rec.el.dataset.msgId = msg.id;
         if (replyTarget && replyTarget.id === msg.clientId) replyTarget.id = msg.id;
-        if (reactionBarFor === msg.clientId) reactionBarFor = msg.id;
         if (menuFor === msg.clientId) menuFor = msg.id;
         if (editTarget && editTarget.id === msg.clientId) editTarget.id = msg.id;
         if (pendingTap && pendingTap.id === msg.clientId) pendingTap.id = msg.id;
@@ -1739,7 +1755,9 @@ function handle(msg) {
       // too so a stale history replay cannot resurrect them.
       const ids = (msg.messageIds || []).filter((id) => typeof id === 'string');
       rememberDeletedForMe(ids);
-      removeMessages(ids);
+      // Pixel-dissolve on this side too (my own echo is already gone
+      // from the optimistic removal, so it stays a no-op).
+      removeMessages(ids, { animate: true });
       break;
     }
 
@@ -1801,7 +1819,6 @@ function handle(msg) {
         if (rec.who === 'me' && myMsgCount > 0) myMsgCount--;
         syncSavedChat(); // not-sent bubbles are not part of the saved chat
         refreshStatusLabel();
-        closeReactionBar();
       }
       systemMsg(msg.message || 'Message not sent: sharing links, phone numbers ' +
         'or email addresses is not allowed here.', true);
@@ -1964,7 +1981,6 @@ function clearDraft() {
   box.value = '';
   box.style.height = 'auto';
   clearReply();
-  closeReactionBar();
   closeMsgMenu();
   exitSelection();
   if (pendingTap) { clearTimeout(pendingTap.timer); pendingTap = null; }
@@ -2185,14 +2201,23 @@ function setMessageText(id, text, edited) {
 // Remove bubbles completely (delete for you / for everyone, either
 // side): no tombstone, reactions go with them, quotes referencing
 // them become "Message deleted", and reply/edit/selection/menu state
-// pointing at them is cleared.
-function removeMessages(ids) {
+// pointing at them is cleared. With {animate:true} (a live delete on
+// this screen) each bubble pixel-dissolves instead of vanishing
+// instantly; the store/state cleanup is immediate either way, only
+// the bubble element lingers ~half a second while it dissolves.
+// Resume pruning never animates.
+function removeMessages(ids, opts) {
   const idSet = new Set(ids || []);
   if (!idSet.size) return;
+  const animate = !!(opts && opts.animate);
+  // Bulk deletes get a plain fade/collapse — dozens of particle
+  // canvases at once would make the phone stutter.
+  const bulk = [...idSet].filter((id) => msgStore[id]).length > 3;
   idSet.forEach((id) => {
     const rec = msgStore[id];
     if (rec) {
-      rec.el.remove();
+      if (animate) dissolveBubble(rec, bulk);
+      else rec.el.remove();
       if (rec.notSentEl) rec.notSentEl.remove();
       delete msgStore[id];
     }
@@ -2206,7 +2231,6 @@ function removeMessages(ids) {
   });
   if (replyTarget && idSet.has(replyTarget.id)) clearReply();
   if (editTarget && idSet.has(editTarget.id)) cancelEditMode(true);
-  if (reactionBarFor && idSet.has(reactionBarFor)) closeReactionBar();
   if (menuFor && idSet.has(menuFor)) closeMsgMenu();
   if (pendingTap && idSet.has(pendingTap.id)) {
     clearTimeout(pendingTap.timer);
@@ -2215,6 +2239,144 @@ function removeMessages(ids) {
   refreshMetaLabels(); // Sent/Seen moves to the new latest own bubble
   if (selecting) updateSelectionUI();
   syncSavedChat(); // saved copy drops them too
+}
+// Telegram-style pixel dissolve: the bubble breaks into small
+// colored pixels (its own background color, with text-colored
+// specks) that drift up and fade over ~half a second on a canvas
+// overlay, while the bubble itself fades out and its space smoothly
+// collapses so the messages below glide up. Guards: bulk deletes
+// and prefers-reduced-motion get a simple fade (+collapse for bulk);
+// a bubble outside the visible stream is removed instantly (with a
+// scrollTop compensation when it sits above the reading position,
+// so the text being read never jumps); a scrolled-up reader is
+// never yanked to the bottom.
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+function dissolveBubble(rec, bulk) {
+  const el = rec.el;
+  const box = $('messages');
+  const rect = el.getBoundingClientRect();
+  const boxRect = box.getBoundingClientRect();
+  const gapPx = 8; // .messages flex gap
+  const aboveView = rect.bottom <= boxRect.top;
+  const inView = rect.bottom > boxRect.top && rect.top < boxRect.bottom;
+  if (!inView || document.hidden || currentView !== 'chat') {
+    el.remove();
+    // Deleting above the viewport would shift everything being read
+    // up by the bubble's height; compensate to hold the position.
+    if (aboveView && !stickToBottom) box.scrollTop -= rect.height + gapPx;
+    return;
+  }
+  const reduced = window.matchMedia
+    && window.matchMedia(REDUCED_MOTION_QUERY).matches;
+  el.classList.add('dissolving');
+  el.style.height = rect.height + 'px';
+  el.style.overflow = 'hidden';
+  void el.offsetHeight; // reflow so the transitions below animate
+  if (reduced) {
+    // Simple fade only, then the space closes at once.
+    el.style.transition = 'opacity .15s ease';
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 170);
+    return;
+  }
+  if (!bulk) spawnDissolveParticles(rec, rect, box);
+  // Fade the bubble out fast (the pixels take over), then collapse
+  // its height/padding/gap so the stream below glides up smoothly.
+  el.style.transition = 'opacity .14s ease, height .34s ease .2s,'
+    + ' padding-top .34s ease .2s, padding-bottom .34s ease .2s,'
+    + ' margin-bottom .34s ease .2s, border-width .34s ease .2s';
+  el.style.opacity = '0';
+  el.style.height = '0px';
+  el.style.paddingTop = '0px';
+  el.style.paddingBottom = '0px';
+  el.style.marginBottom = (-gapPx) + 'px';
+  el.style.borderWidth = '0px';
+  setTimeout(() => el.remove(), 620);
+}
+// Canvas overlay of bubble-colored pixels + text-colored specks,
+// sampled over the bubble's rect (own green / partner card color,
+// theme-aware via computed style). Particles drift up with a slight
+// sideways wind and fade; the canvas tracks message-list scrolling
+// so the pixels stay glued to where the bubble was.
+function spawnDissolveParticles(rec, rect, box) {
+  const style = getComputedStyle(rec.el);
+  const bgColor = style.backgroundColor;
+  const textColor = style.color;
+  const pad = 36; // room for particles to drift beyond the bubble
+  const canvas = document.createElement('canvas');
+  canvas.className = 'dissolve-canvas';
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.ceil((rect.width + pad * 2) * dpr);
+  canvas.height = Math.ceil((rect.height + pad * 2) * dpr);
+  canvas.style.width = (rect.width + pad * 2) + 'px';
+  canvas.style.height = (rect.height + pad * 2) + 'px';
+  canvas.style.left = (rect.left - pad) + 'px';
+  canvas.style.top = (rect.top - pad) + 'px';
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const bodyRect = rec.bodyEl ? rec.bodyEl.getBoundingClientRect() : rect;
+  const particles = [];
+  const step = 4;
+  for (let y = 2; y < rect.height - 1; y += step) {
+    for (let x = 2; x < rect.width - 1; x += step) {
+      // Skip the rounded corners so the cloud keeps the bubble shape.
+      const cx = Math.min(x, rect.width - x);
+      const cy = Math.min(y, rect.height - y);
+      if (cx < 14 && cy < 14 && (14 - cx) ** 2 + (14 - cy) ** 2 > 196) continue;
+      particles.push({
+        x: pad + x + (Math.random() - 0.5) * 3,
+        y: pad + y + (Math.random() - 0.5) * 3,
+        vx: (Math.random() - 0.35) * 55,   // px/s, slight rightward wind
+        vy: -(25 + Math.random() * 65),    // drift up
+        size: 2 + Math.random() * 1.8,
+        delay: Math.random() * 140,        // staggered break-up
+        life: 380 + Math.random() * 240,
+        color: bgColor,
+      });
+    }
+  }
+  // Text-ish specks: text-colored pixels scattered over the text area.
+  const specks = Math.min(320, Math.round(rect.width * rect.height / 55));
+  for (let i = 0; i < specks; i++) {
+    particles.push({
+      x: pad + (bodyRect.left - rect.left) + Math.random() * bodyRect.width,
+      y: pad + (bodyRect.top - rect.top) + Math.random() * bodyRect.height,
+      vx: (Math.random() - 0.35) * 55,
+      vy: -(25 + Math.random() * 65),
+      size: 1.6 + Math.random() * 1.6,
+      delay: Math.random() * 140,
+      life: 380 + Math.random() * 240,
+      color: textColor,
+    });
+  }
+  const startScrollTop = box.scrollTop;
+  const start = performance.now();
+  const frame = (now) => {
+    const t = now - start;
+    if (currentView !== 'chat' || t > 900) { canvas.remove(); return; }
+    // Stay glued to the bubble's spot while the list scrolls (or is
+    // clamped at the bottom as the space collapses).
+    canvas.style.transform =
+      'translateY(' + (startScrollTop - box.scrollTop) + 'px)';
+    ctx.clearRect(0, 0, rect.width + pad * 2, rect.height + pad * 2);
+    let alive = false;
+    particles.forEach((pt) => {
+      const age = t - pt.delay;
+      if (age < 0) { alive = true; return; }
+      if (age > pt.life) return;
+      alive = true;
+      const k = age / 1000;
+      ctx.globalAlpha = Math.max(0, 1 - age / pt.life) * 0.95;
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x + pt.vx * k, pt.y + pt.vy * k - 18 * k * k,
+        pt.size, pt.size);
+    });
+    ctx.globalAlpha = 1;
+    if (alive) requestAnimationFrame(frame);
+    else canvas.remove();
+  };
+  requestAnimationFrame(frame);
 }
 // Same-room resume pruning: bubbles still on screen whose ids are
 // absent from the resumed history were deleted for everyone while my
@@ -2276,63 +2438,10 @@ function renderReactionBadge(rec) {
   rec.el.appendChild(badge);
   syncSavedChat(); // reactions after Save belong in the saved copy too
 }
-// ---------- reactions (tap a bubble) ----------
-function closeReactionBar() {
-  const bar = $('reaction-bar');
-  if (bar) bar.remove();
-  reactionBarFor = null;
-}
-function openReactionBar(id) {
-  const rec = msgStore[id];
-  if (!rec || rec.blocked || !inChat || selecting) return;
-  if (reactionBarFor === id) { closeReactionBar(); return; }
-  closeReactionBar();
-  reactionBarFor = id;
-  const bar = document.createElement('div');
-  bar.className = 'reaction-bar';
-  bar.id = 'reaction-bar';
-  REACTION_EMOJIS.forEach((emoji) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = emoji;
-    if (rec.mine === emoji) btn.className = 'mine';
-    btn.setAttribute('aria-label', 'React ' + emoji);
-    btn.onclick = () => {
-      // Same emoji again removes my reaction; a different one replaces it.
-      rec.mine = rec.mine === emoji ? null : emoji;
-      renderReactionBadge(rec);
-      // reactionBarFor, not the closure id: a server id remap while
-      // the bar is open must still react to the right message.
-      send({ type: 'reaction', messageId: reactionBarFor, emoji: rec.mine });
-      closeReactionBar();
-    };
-    bar.appendChild(btn);
-  });
-  document.body.appendChild(bar);
-  // Float above the bubble (below it if there is no room), clamped to
-  // the screen edges.
-  const r = rec.el.getBoundingClientRect();
-  const bw = bar.offsetWidth;
-  const bh = bar.offsetHeight;
-  let left = rec.who === 'me' ? r.right - bw : r.left;
-  left = Math.max(8, Math.min(left, window.innerWidth - bw - 8));
-  let top = r.top - bh - 8;
-  if (top < 8) top = r.bottom + 8;
-  bar.style.left = left + 'px';
-  bar.style.top = top + 'px';
-}
-// Tapping anywhere else closes the picker.
-document.addEventListener('pointerdown', (e) => {
-  if (!reactionBarFor) return;
-  if (e.target.closest && (e.target.closest('#reaction-bar') || e.target.closest('.msg'))) return;
-  closeReactionBar();
-});
-$('messages').addEventListener('scroll', closeReactionBar);
-window.addEventListener('resize', closeReactionBar);
 // ---------- bubble gestures ----------
-// Swipe to reply (own: left, stranger's: right), tap for the reaction
-// picker + time label, double-tap for a heart, long-press for the
-// message menu. Pointer events cover touch and mouse alike; vertical
+// Swipe to reply (own: left, stranger's: right), tap for the time
+// label only, double-tap for a heart, long-press for the message
+// menu (reaction row + Reply/Copy/Edit/Delete). Pointer events cover touch and mouse alike; vertical
 // movement is left to native scrolling via touch-action:pan-y, and a
 // vertical scroll cancels tap/long-press so reading never triggers
 // them. In delete-selection mode a tap only toggles selection.
@@ -2344,15 +2453,14 @@ const LONG_PRESS_MS = 500;
 function singleTapMessage(id) {
   const rec = msgStore[id];
   if (!rec || !inChat || selecting) return;
-  // Toggle this bubble's time label (only one time shows at a time)…
+  // Single tap shows ONLY the message time (toggle; one time shows
+  // at a time). Reactions live in the long-press menu now — the old
+  // floating picker opened with the time and covered the previous
+  // message's text.
   const turningOn = !rec.showTime;
   Object.values(msgStore).forEach((r) => { r.showTime = false; });
   rec.showTime = turningOn;
   refreshMetaLabels();
-  // …and toggle the reaction picker with it. Blocked (not-sent)
-  // bubbles get the time only — no reactions, as before.
-  if (rec.blocked) closeReactionBar();
-  else openReactionBar(id);
 }
 function doubleTapMessage(id) {
   const rec = msgStore[id];
@@ -2360,13 +2468,13 @@ function doubleTapMessage(id) {
   rec.mine = rec.mine === '❤️' ? null : '❤️'; // heart, toggles off
   renderReactionBadge(rec);
   send({ type: 'reaction', messageId: id, emoji: rec.mine });
-  if (reactionBarFor === id) closeReactionBar();
+  if (menuFor === id) closeMsgMenu();
 }
 function handleBubbleTap(id) {
   if (selecting) { toggleSelect(id); return; }
   if (pendingTap && pendingTap.id === id) {
     // Second tap inside the window: it was a double tap, so the
-    // pending single tap (reaction bar + time) never fires.
+    // pending single tap (time label) never fires.
     clearTimeout(pendingTap.timer);
     pendingTap = null;
     doubleTapMessage(id);
@@ -2473,7 +2581,7 @@ function startReply(id) {
   $('reply-who').textContent = 'Replying to ' + quoteWhoLabel(rec.who === 'me');
   $('reply-snip').textContent = rec.text;
   $('reply-bar').classList.remove('hidden');
-  closeReactionBar();
+  closeMsgMenu();
   $('composer').focus();
 }
 function clearReply() {
@@ -2484,10 +2592,12 @@ function clearReply() {
 $('reply-cancel').onclick = () => { clearReply(); $('composer').focus(); };
 
 // ---------- message menu (long-press / hover ⋯ / right-click) ----------
-// Own message: Reply, Copy, Edit, Delete. Partner's: Reply, Copy,
-// Delete. Blocked (not-sent): Copy, Delete only — it was never
-// delivered, so there is nothing to reply to or edit. The header
-// shows the message time (Asia/Dhaka), plus Edited / Not sent.
+// Reaction row (six emojis, inside the card so it never covers other
+// messages) plus: own message Reply, Copy, Edit, Delete; partner's
+// Reply, Copy, Delete; blocked (not-sent) Copy, Delete only — it was
+// never delivered, so there is nothing to reply to or edit, and no
+// reaction row. The header shows the message time (Asia/Dhaka), plus
+// Edited / Not sent.
 const MENU_ICONS = {
   reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>',
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
@@ -2504,7 +2614,6 @@ function openMsgMenu(id) {
   if (!rec || !inChat || selecting) return;
   if (menuFor === id) { closeMsgMenu(); return; } // ⋯ toggles it shut
   closeMsgMenu();
-  closeReactionBar();
   menuFor = id;
   const menu = document.createElement('div');
   menu.className = 'msg-menu';
@@ -2516,13 +2625,37 @@ function openMsgMenu(id) {
     rec.edited && !rec.blocked ? 'Edited' : null,
     rec.blocked ? 'Not sent' : null].filter(Boolean).join(' · ') || 'Message';
   menu.appendChild(head);
+  if (!rec.blocked) {
+    // Reaction row inside the menu card: same emoji again removes my
+    // reaction, a different one replaces it, then the menu closes.
+    const row = document.createElement('div');
+    row.className = 'msg-menu-reactions';
+    REACTION_EMOJIS.forEach((emoji) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = emoji;
+      if (rec.mine === emoji) btn.className = 'mine';
+      btn.setAttribute('aria-label', 'React ' + emoji);
+      btn.onclick = () => {
+        // menuFor, not the closure id: a server id remap while the
+        // menu is open must still react to the right message.
+        const targetId = menuFor || id;
+        rec.mine = rec.mine === emoji ? null : emoji;
+        renderReactionBadge(rec);
+        send({ type: 'reaction', messageId: targetId, emoji: rec.mine });
+        closeMsgMenu();
+      };
+      row.appendChild(btn);
+    });
+    menu.appendChild(row);
+  }
   const items = [];
-  if (!rec.blocked) items.push({ label: 'Reply', icon: 'reply', fn: () => startReply(id) });
+  if (!rec.blocked) items.push({ label: 'Reply', icon: 'reply', fn: (mid) => startReply(mid) });
   items.push({ label: 'Copy', icon: 'copy', fn: () => copyMessageText(rec.text) });
   if (rec.who === 'me' && !rec.blocked) {
-    items.push({ label: 'Edit', icon: 'edit', fn: () => startEdit(id) });
+    items.push({ label: 'Edit', icon: 'edit', fn: (mid) => startEdit(mid) });
   }
-  items.push({ label: 'Delete', icon: 'trash', danger: true, fn: () => enterSelection(id) });
+  items.push({ label: 'Delete', icon: 'trash', danger: true, fn: (mid) => enterSelection(mid) });
   items.forEach((item) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -2530,7 +2663,8 @@ function openMsgMenu(id) {
     btn.setAttribute('role', 'menuitem');
     btn.innerHTML = MENU_ICONS[item.icon];
     btn.appendChild(document.createTextNode(item.label));
-    btn.onclick = () => { closeMsgMenu(); item.fn(); };
+    // menuFor at click time (id-remap safe), captured before closing.
+    btn.onclick = () => { const targetId = menuFor || id; closeMsgMenu(); item.fn(targetId); };
     menu.appendChild(btn);
   });
   document.body.appendChild(menu);
@@ -2565,8 +2699,7 @@ function fallbackCopy(text, done) {
 }
 // Outside tap / scroll / resize closes the menu (Escape is handled
 // with the chat menu's keydown listener). Tapping a bubble counts as
-// outside, so the menu never lingers over the reaction picker; the
-// hover ⋯ button is exempt so it can toggle the menu shut.
+// outside; the hover ⋯ button is exempt so it can toggle it shut.
 document.addEventListener('pointerdown', (e) => {
   if (!menuFor) return;
   if (e.target.closest && (e.target.closest('#msg-menu')
@@ -2633,15 +2766,23 @@ $('edit-cancel').onclick = () => { cancelEditMode(true); $('composer').focus(); 
 // ---------- delete selection mode ----------
 // Messenger-style: Delete in the menu enters selection with that
 // message pre-selected; tapping bubbles toggles them (gestures and
-// reactions are off); the selection bar replaces the composer.
+// reactions are off); the selection bar replaces the composer. There
+// is no Cancel button: the phone back button (a pushed history
+// entry) or unmarking every message leaves selection mode.
 // "Delete for everyone" appears only when every selected message is
 // my own non-blocked one — a partner or not-sent bubble in the
 // selection hides it, leaving "Delete for you".
 function enterSelection(id) {
   if (!inChat || !msgStore[id]) return;
   closeMsgMenu();
-  closeReactionBar();
   if (pendingTap) { clearTimeout(pendingTap.timer); pendingTap = null; }
+  if (!selecting && !selectionHistoryPushed) {
+    // Back-button exit: one pushed entry per selection session.
+    try {
+      history.pushState({ nsSelecting: true }, '');
+      selectionHistoryPushed = true;
+    } catch { /* history unavailable: unmark-all/Escape still exit */ }
+  }
   selecting = true;
   selectedIds = new Set([id]);
   $('messages').classList.add('selecting');
@@ -2651,9 +2792,17 @@ function enterSelection(id) {
   $('selection-bar').classList.remove('hidden');
   updateSelectionUI();
 }
-function exitSelection() {
+function exitSelection(fromPopState) {
   if (!selecting) return;
   selecting = false;
+  if (selectionHistoryPushed) {
+    selectionHistoryPushed = false;
+    // Leaving any way other than the back button itself must also
+    // consume the pushed entry, or the next back press would appear
+    // to do nothing. The popstate that fires is ignored (selecting
+    // is already false).
+    if (!fromPopState) { try { history.back(); } catch { /* noop */ } }
+  }
   selectedIds = new Set();
   $('messages').classList.remove('selecting');
   document.querySelectorAll('#messages .msg.selected')
@@ -2668,13 +2817,22 @@ function toggleSelect(id) {
   if (!selecting || !msgStore[id]) return;
   if (selectedIds.has(id)) selectedIds.delete(id);
   else selectedIds.add(id);
+  // Unmarking the last message leaves selection mode (no Cancel).
+  if (selectedIds.size === 0) { exitSelection(); return; }
   updateSelectionUI();
 }
+// Phone back button while selecting: exit selection, stay in chat.
+window.addEventListener('popstate', () => {
+  if (selecting) exitSelection(true);
+});
 function updateSelectionUI() {
   document.querySelectorAll('#messages .msg').forEach((el) => {
     el.classList.toggle('selected', selectedIds.has(el.dataset.msgId));
   });
   const count = selectedIds.size;
+  // Nothing left selected (e.g. the partner deleted the marked
+  // messages): leave selection mode rather than strand the bar.
+  if (selecting && count === 0) { exitSelection(); return; }
   $('sel-count').textContent = count + ' selected';
   $('sel-delete-you').disabled = count === 0;
   const allMine = count > 0 && [...selectedIds].every((id) => {
@@ -2690,7 +2848,7 @@ function deleteSelectedForYou() {
   // history replay/reload here cannot bring them back; the saved-chat
   // copy drops them via removeMessages -> syncSavedChat.
   rememberDeletedForMe(ids);
-  removeMessages(ids);
+  removeMessages(ids, { animate: true }); // pixel-dissolve on my side
   exitSelection();
 }
 function deleteSelectedForEveryone() {
@@ -2708,13 +2866,12 @@ function deleteSelectedForEveryone() {
       { label: 'Delete', danger: true, fn: () => {
           send({ type: 'delete_messages', messageIds: ids });
           rememberDeletedForMe(ids); // resume-race guard, as on the echo
-          removeMessages(ids);      // optimistic; the echo is a no-op
+          removeMessages(ids, { animate: true }); // optimistic dissolve; echo is a no-op
           exitSelection();
         } },
       { label: 'Cancel', fn: () => {} }, // stays in selection mode
     ]);
 }
-$('sel-cancel').onclick = exitSelection;
 $('sel-delete-you').onclick = deleteSelectedForYou;
 $('sel-delete-everyone').onclick = deleteSelectedForEveryone;
 function systemMsg(text, warn, left) {
@@ -3098,7 +3255,7 @@ function sendMessage() {
     quote: reply ? { id: reply.id, text: reply.text, mine: reply.who === 'me' } : undefined,
   });
   clearReply();
-  closeReactionBar();
+  closeMsgMenu();
   box.value = '';
   box.style.height = 'auto';
   stopTyping();
