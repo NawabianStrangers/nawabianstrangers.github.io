@@ -499,8 +499,11 @@
 
     <p class="note">Chats are deleted when they end. The only exceptions are a chat
       you report and messages with sexual or abusive language, which are flagged
-      and saved so we can review them and act on them. A chat you save from
-      the ⋮ menu stays only in your own browser.</p>
+      and saved so we can review them and act on them. Sexual or abusive language
+      escalates automatically: 3 violations suspend you for 1 hour, another 3
+      suspend you for 12 hours, and one more violation after that permanently
+      bans you. Suspensions cannot be appealed; permanent bans can. A chat you
+      save from the ⋮ menu stays only in your own browser.</p>
 
     <div class="card">
       <div class="pool-label">Who do you want to meet?</div>
@@ -558,11 +561,17 @@
         you will not be matched with them again. Blocking is not a report and
         does not punish the other person.</p>
       <p>Messages containing sexual or abusive language are automatically flagged:
-        the sender is warned, and the message is saved for admin review. Repeated
-        violations lead to an automatic ban, and the admin may also ban you after
-        reviewing flagged messages. If you are suspended or banned, the ban page
-        explains why and lets you appeal once; our team reviews appeals in the
-        admin panel.</p>
+        the sender is warned, and the message is saved for admin review. Automatic
+        punishment escalates: reaching 3 violations suspends you for 1 hour;
+        reaching 3 violations again suspends you for 12 hours; after that, one
+        more violation permanently bans you. The violation count resets after
+        each automatic suspension, but your escalation stage is remembered. The
+        admin may also suspend or ban you after reviewing reports or flagged
+        messages. If you are suspended, the page explains why and counts down to
+        reopening, but suspensions cannot be appealed. If you are permanently
+        banned, the ban page explains why and lets you appeal once; our team
+        reviews appeals in the admin panel. An admin unban or accepted appeal
+        resets the escalation.</p>
       <h2>5. Stay in touch</h2>
       <p>If both people in a chat agree, they can save each other as anonymous
         friends and chat again later. This is always mutual — nobody can add you
@@ -570,11 +579,13 @@
         Anything you choose to tell a stranger is your own responsibility.</p>
       <h2>6. Saving a chat on your phone</h2>
       <p>From the chat menu you can save the current chat <strong>on your own
-        phone/browser only</strong>. Saved chats are stored in your browser,
-        are never sent to or stored on our server, and you can view or delete
-        them any time from the bookmark icon on the home page. Clearing your
-        browser data deletes them. Please do not share a saved chat in a way
-        that harms the other person.</p>
+        phone/browser only</strong>. Tapping Save marks that chat for saving, and
+        the saved copy keeps updating until the chat ends, so it contains the
+        whole conversation — not only the messages up to when you tapped Save.
+        Saved chats are stored in your browser, are never sent to or stored on
+        our server, and you can view or delete them any time from the bookmark
+        icon on the home page. Clearing your browser data deletes them. Please
+        do not share a saved chat in a way that harms the other person.</p>
       <h2>7. Safety</h2>
       <p>You are talking to strangers. Never share personal information, never send
         money, and leave any conversation that makes you uncomfortable. If you are
@@ -612,8 +623,12 @@
       <h2>Flagged messages</h2>
       <p>Messages containing sexual or abusive language are automatically flagged
         and saved — together with the surrounding conversation, the sender's IP
-        address and anonymous browser ID — so the admin can review them and ban
-        repeat offenders. Clean chats are never saved this way.</p>
+        address and anonymous browser ID — so the admin can review them and act
+        on repeat offenders. We also store the sender's current violation count
+        and automatic-escalation stage (how many automatic suspensions they have
+        already served) with that IP address and browser ID, so the 1-hour and
+        12-hour suspensions and the final permanent ban can be enforced. Clean
+        chats are never saved this way.</p>
       <h2>Anonymous browser ID and friends</h2>
       <p>Your browser stores a random anonymous ID, plus any friends you mutually
         agreed to stay in touch with (a nickname you choose and a secret reconnect
@@ -628,7 +643,9 @@
         name or identity is involved, and the other person is not told.</p>
       <h2>Chats you save on your phone</h2>
       <p>“Save chat on this phone” stores that chat <strong>only in your own
-        browser</strong> (localStorage). It is never sent to or stored on our
+        browser</strong> (localStorage). Tapping Save marks the chat, and the
+        local copy keeps updating with new messages until the chat ends, so the
+        whole conversation is saved. It is never sent to or stored on our
         server or database, we cannot see it, and deleting it (or clearing
         your browser data) removes it completely.</p>
       <h2>Technical data</h2>
@@ -707,8 +724,8 @@
     <div class="card" id="saved-list-card">
       <div id="saved-list"></div>
       <p class="note" id="saved-empty" style="margin:0">No saved chats yet. During a chat,
-        open the ⋮ menu and tap “Save chat on this phone” — saved chats stay
-        only in this browser, never on our server.</p>
+        open the ⋮ menu and tap “Save chat on this phone” — the whole chat
+        keeps saving until it ends, only in this browser, never on our server.</p>
     </div>
     <div id="saved-detail" class="hidden">
       <p class="note" id="saved-detail-when"></p>
@@ -737,7 +754,7 @@
           <div class="label">WORDS YOU USED THAT BROKE THE RULES</div>
           <div id="ban-words-list"></div>
         </div>
-        <p class="warn-next">Warning: if it happens again, the next ban is longer and can be forever.</p>
+        <p class="warn-next" id="ban-warn-next">Warning: this is a permanent ban. You may appeal it once below.</p>
       </div>
 
       <div id="ban-countdown">
@@ -751,7 +768,7 @@
       </div>
       <p class="ban-opens hidden" id="ban-permanent">This ban is <strong>permanent</strong> — chat will not reopen on its own. You can appeal below.</p>
 
-      <div class="ban-id-box">
+      <div class="ban-id-box" id="ban-id-box">
         <div class="label">YOUR BAN ID</div>
         <div class="ban-id" id="ban-id">B-XXXX-XXXX</div>
         <p>It is sent with your appeal automatically. No need to email us.</p>
@@ -799,7 +816,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-19-sent-seen-menu';
+const FRONTEND_VERSION = '2026-12-19-escalation-save';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -875,6 +892,7 @@ let disconnectNoticeTimer = null; // shows ONE connection-lost line only after t
 const DISCONNECT_NOTICE_MS = 60000; // matches the server's 60 s disconnect grace
 let reconnectDelay = 1000;     // backoff, doubles up to 15s, reset on open
 let stopped = false;           // banned or replaced by another tab: no reconnect
+let activeSavedChat = null;    // {id, roomId, active} chat marked for whole-chat saving
 let banInfo = null;            // enforcement data while the ban page is shown
 let banCountdownTimer = null;  // 1s ticker for the ban page countdown
 
@@ -1044,6 +1062,7 @@ function handle(msg) {
         // Reconnected after the server's grace period expired: the old
         // chat/search is gone.
         const wasInChat = inChat;
+        if (wasInChat) finalizeSavedChat();
         inChat = false; searching = false; currentRoomId = null;
         hideTyping(); clearBanner(); removeStayCard(); clearDraft(); updateComposer();
         if (wasInChat) {
@@ -1091,6 +1110,7 @@ function handle(msg) {
 
     case 'search_cancelled':
     case 'ended':
+      finalizeSavedChat();
       searching = false; inChat = false;
       currentRoomId = null;
       // Clear the old stream so leaving and re-entering never shows a
@@ -1116,8 +1136,13 @@ function handle(msg) {
       // silently.
       const sameRoomResume = !!(msg.resumed && inChat && currentRoomId
         && msg.roomId === currentRoomId && $('messages').children.length);
+      if (activeSavedChat && activeSavedChat.roomId !== msg.roomId) {
+        finalizeSavedChat();
+        activeSavedChat = null;
+      }
       searching = false; inChat = true;
       currentRoomId = msg.roomId || null;
+      restoreActiveSavedChat(currentRoomId);
       currentPairId = msg.pairId || null;
       currentVia = msg.via || 'random';
       // Remember the pool this chat came from so Next / New chat search
@@ -1192,6 +1217,7 @@ function handle(msg) {
       // Everything of theirs in history is now in front of me (or held
       // until the tab is visible again): their "Sent" becomes "Seen".
       sendSeen((msg.history || []).filter((m) => !m.mine).map((m) => m.id));
+      syncSavedChat();
       refreshStatusLabel();
       maybeShowStayCard();
       setChatStatus('Connected');
@@ -1265,6 +1291,7 @@ function handle(msg) {
       break;
 
     case 'stranger_left':
+      finalizeSavedChat();
       inChat = false;
       currentRoomId = null;
       hideTyping();
@@ -1297,6 +1324,7 @@ function handle(msg) {
         label.textContent = 'Not sent — contact details are not allowed';
         rec.el.appendChild(label);
         if (rec.who === 'me' && myMsgCount > 0) myMsgCount--;
+        syncSavedChat(); // not-sent bubbles are not part of the saved chat
         refreshStatusLabel();
         closeReactionBar();
       }
@@ -1306,6 +1334,7 @@ function handle(msg) {
     }
 
     case 'reported':
+      finalizeSavedChat();
       inChat = false;
       clearDraft(); updateComposer();
       toast('Report submitted. Our team will review it.');
@@ -1316,6 +1345,7 @@ function handle(msg) {
       // Server recorded the block (never matched again) and ended the
       // chat. If they were a friend, the friendship is gone too: drop
       // the local entry (the presence push also marks it stale).
+      finalizeSavedChat();
       inChat = false; searching = false;
       currentRoomId = null;
       if (msg.pairId) {
@@ -1335,8 +1365,9 @@ function handle(msg) {
 
     case 'banned':
     case 'suspended':
-      // Full ban page (reason, countdown, Ban ID, appeal) instead of
-      // chat access, whenever a banned/suspended device connects.
+      // Full ban page instead of chat access, whenever a banned or
+      // suspended device connects (appeal form only for permanent bans).
+      finalizeSavedChat();
       inChat = false; searching = false;
       clearDraft(); updateComposer();
       showBanPage(msg.enforcement || {
@@ -1347,6 +1378,9 @@ function handle(msg) {
           : 'This device was suspended for breaking the community rules.',
         words: [], until: msg.until || null,
         permanent: msg.type === 'banned', appealStatus: null,
+        warnNext: msg.type === 'banned'
+          ? 'Warning: this is a permanent ban. You may appeal it once below.'
+          : 'Suspensions cannot be appealed. Chat opens again when the countdown ends.',
       });
       break;
 
@@ -1385,6 +1419,7 @@ function handle(msg) {
         toast('You are already saved as friends.');
       }
       renderFriends();
+      syncSavedChat();
       break;
     }
 
@@ -1529,6 +1564,7 @@ function addMsg(text, who, opts) {
   if (who === 'me') refreshStatusLabel();
   scrollMessages();
   if (who === 'me') myMsgCount++; else themMsgCount++;
+  syncSavedChat(); // whole-chat save keeps up with every new message
   if (!replayingHistory) maybeShowStayCard();
 }
 // One reaction per person; the badge shows both when both reacted.
@@ -1542,6 +1578,7 @@ function renderReactionBadge(rec) {
   badge.className = 'reaction-badge';
   badge.textContent = emojis.join(' ');
   rec.el.appendChild(badge);
+  syncSavedChat(); // reactions after Save belong in the saved copy too
 }
 // ---------- reactions (tap a bubble) ----------
 function closeReactionBar() {
@@ -1789,6 +1826,7 @@ function showChatOverCard() {
   homeBtn.className = 'btn secondary';
   homeBtn.textContent = 'Home';
   homeBtn.onclick = () => {
+    finalizeSavedChat();
     // Leave no old stream behind to resurface on re-entry.
     inChat = false; currentRoomId = null;
     $('messages').innerHTML = ''; msgStore = {}; pendingSeenIds = [];
@@ -1798,7 +1836,7 @@ function showChatOverCard() {
   const newBtn = document.createElement('button');
   newBtn.className = 'btn';
   newBtn.textContent = 'New chat';
-  newBtn.onclick = () => { clearDraft(); send({ type: 'find', pool }); };
+  newBtn.onclick = () => { finalizeSavedChat(); clearDraft(); send({ type: 'find', pool }); };
   row.appendChild(newBtn);
   card.appendChild(row);
   $('messages').appendChild(card);
@@ -1853,6 +1891,7 @@ function promptNickname(pairId, code) {
           if (f) { f.nickname = name; saveFriends(friends); }
           if (currentPairId === pairId) $('chat-who').textContent = 'Chatting with ' + name;
           renderFriends();
+          syncSavedChat();
         }
       } }],
     'Nickname (optional)');
@@ -1979,6 +2018,7 @@ $('pool-worldwide').onclick = () => selectPool('worldwide');
 $('agree-check').onchange = (e) => { $('btn-start-chatting').disabled = !e.target.checked; };
 
 $('btn-start-chatting').onclick = () => {
+  finalizeSavedChat();
   show('chat');
   $('messages').innerHTML = '';
   clearBanner();
@@ -2071,6 +2111,7 @@ $('btn-next').onclick = () => {
   // Works in every chat, friend chats included: leave and search for a
   // new random stranger in the current pool (the pool this chat came
   // from, or the last selected pool for a friend chat from home).
+  finalizeSavedChat();
   clearBanner();
   removeStayCard();
   clearDraft();
@@ -2121,6 +2162,7 @@ function endChatToHome() {
   closeChatMenu();
   if (searching) send({ type: 'cancel_find' });
   else if (inChat) {
+    finalizeSavedChat();
     send({ type: 'end' });
     inChat = false;
     currentRoomId = null;
@@ -2173,13 +2215,17 @@ $('btn-restore').onclick = () => {
 };
 
 // ---------- saved chats (this browser only) ----------
-// "Save chat on this phone" copies the current transcript into
-// localStorage ONLY. It is never sent to the server or database (no
-// network call exists in this section), multiple chats can be saved
-// with their date/time, and they are viewable/deletable from the
-// bookmark icon on the home header. Clearing browser data deletes
-// them. Blocked (not-sent) bubbles are left out — the partner never
-// saw them, so they are not part of the conversation.
+// "Save chat on this phone" marks the current chat for saving: an entry
+// is created in localStorage right away and then keeps updating with
+// every later message/reaction until the chat ends, so the saved copy
+// holds the WHOLE conversation, not only up to the tap. It is never
+// stored on the server or database (no network call exists in this
+// section), multiple chats can be saved with their date/time, and they
+// are viewable/deletable from the bookmark icon on the home header.
+// Clearing browser data deletes them. Blocked (not-sent) bubbles are
+// left out — the partner never saw them, so they are not part of the
+// conversation. Repeated Save taps update the same entry, never a
+// duplicate.
 const MAX_SAVED_CHATS = 50;
 function loadSavedChats() {
   try {
@@ -2193,7 +2239,12 @@ function storeSavedChats(list) {
     return true;
   } catch { return false; } // storage full/unavailable
 }
-function saveCurrentChat() {
+function currentSavedChatTitle() {
+  const friend = currentPairId
+    ? loadFriends().find((x) => x.pairId === currentPairId) : null;
+  return friend ? friend.nickname : 'Stranger';
+}
+function currentChatTranscript() {
   const messages = [];
   document.querySelectorAll('#messages .msg').forEach((el) => {
     const rec = msgStore[el.dataset.msgId];
@@ -2204,24 +2255,111 @@ function saveCurrentChat() {
     if (reactions.length) entry.reactions = reactions.join(' ');
     messages.push(entry);
   });
-  if (!messages.length) { toast('Nothing to save yet — say hello first!'); return; }
-  const friend = currentPairId
-    ? loadFriends().find((x) => x.pairId === currentPairId) : null;
+  return messages;
+}
+function updatedSavedEntry(existing, active) {
+  return {
+    ...existing,
+    title: currentSavedChatTitle(),
+    via: currentVia || existing.via || 'random',
+    pool: pool,
+    messages: currentChatTranscript(),
+    active: !!active,
+    updatedAt: new Date().toISOString(),
+  };
+}
+// Keep the marked chat's local copy current. Called after every new
+// message and reaction change while the chat is live.
+function syncSavedChat() {
+  if (!activeSavedChat || !activeSavedChat.active) return true;
+  const list = loadSavedChats();
+  const index = list.findIndex((x) => x.id === activeSavedChat.id);
+  if (index === -1) { activeSavedChat = null; return false; }
+  list[index] = updatedSavedEntry(list[index], true);
+  return storeSavedChats(list);
+}
+// Chat is ending (Next / End / partner left / report / block /
+// suspension or ban): one last sync so the final transcript is
+// complete, then the entry stops updating.
+function finalizeSavedChat() {
+  if (activeSavedChat && activeSavedChat.active) syncSavedChat();
+  // Also clear any stale active flag left by a page close mid-chat:
+  // its transcript is already complete up to the last sync.
+  const list = loadSavedChats();
+  let changed = false;
+  list.forEach((entry) => {
+    if (entry.active) {
+      entry.active = false;
+      entry.updatedAt = new Date().toISOString();
+      changed = true;
+    }
+  });
+  if (changed) storeSavedChats(list);
+  if (activeSavedChat) activeSavedChat = { ...activeSavedChat, active: false };
+}
+// Page reload / reconnect into the same room: if that room was marked
+// for saving, resume updating its entry instead of starting a new one.
+function restoreActiveSavedChat(roomId) {
+  if (!roomId) return;
+  if (activeSavedChat && activeSavedChat.roomId === roomId) return;
+  const existing = loadSavedChats().find((x) => x.roomId === roomId && x.active);
+  if (existing) {
+    activeSavedChat = { id: existing.id, roomId, active: true };
+  }
+}
+function saveCurrentChat() {
+  const roomId = currentRoomId
+    || (activeSavedChat && activeSavedChat.roomId) || null;
+  const list = loadSavedChats();
+  let existing = null;
+  if (activeSavedChat && (activeSavedChat.roomId === roomId || !inChat)) {
+    existing = list.find((x) => x.id === activeSavedChat.id) || null;
+  }
+  if (!existing && roomId) {
+    existing = list.find((x) => x.roomId === roomId) || null;
+  }
+  if (existing) {
+    // Already marked (or already saved after the chat ended): update
+    // the same entry with the full transcript so far — no duplicate.
+    activeSavedChat = {
+      id: existing.id, roomId: existing.roomId || roomId, active: inChat,
+    };
+    const index = list.findIndex((x) => x.id === existing.id);
+    list[index] = updatedSavedEntry(existing, inChat);
+    if (!storeSavedChats(list)) {
+      toast('Could not save — browser storage is full.');
+      return;
+    }
+    toast(inChat
+      ? 'This chat is already being saved on this phone until it ends.'
+      : 'Chat saved on this phone. Find it under the bookmark icon.');
+    return;
+  }
+  const messages = currentChatTranscript();
+  if (!inChat && !messages.length) {
+    toast('Nothing to save yet — say hello first!');
+    return;
+  }
   const saved = {
     id: newMessageId(),
+    roomId,
     at: new Date().toISOString(),
-    title: friend ? friend.nickname : 'Stranger',
+    updatedAt: new Date().toISOString(),
+    title: currentSavedChatTitle(),
     via: currentVia || 'random',
     pool: pool,
     messages,
+    active: inChat,
   };
-  const list = loadSavedChats();
   list.unshift(saved); // newest first
   if (!storeSavedChats(list)) {
     toast('Could not save — browser storage is full.');
     return;
   }
-  toast('Chat saved on this phone. Find it under the bookmark icon.');
+  activeSavedChat = { id: saved.id, roomId, active: inChat };
+  toast(inChat
+    ? 'Saving this chat on this phone — it will keep updating until the chat ends.'
+    : 'Chat saved on this phone. Find it under the bookmark icon.');
 }
 let savedDetailId = null;
 function fmtSavedWhen(iso) {
@@ -2370,6 +2508,9 @@ function showBanPage(info) {
     wordsList.appendChild(mark);
   });
   $('ban-id').textContent = info.banId || '—';
+  $('ban-warn-next').textContent = info.warnNext || (suspended
+    ? 'Suspensions cannot be appealed. Chat opens again when the countdown ends.'
+    : 'Warning: this is a permanent ban. You may appeal it once below.');
   const permanent = !!info.permanent || !info.until;
   $('ban-countdown').classList.toggle('hidden', permanent);
   $('ban-permanent').classList.toggle('hidden', !permanent);
@@ -2380,11 +2521,16 @@ function showBanPage(info) {
     updateBanCountdown();
     banCountdownTimer = setInterval(updateBanCountdown, 1000);
   }
-  // Appeal state: form only if no appeal exists for this ban yet.
+  // Appeal state: permanent bans only. A suspension shows reason +
+  // countdown + reopen time and NO appeal box, status or Ban ID box.
   const statusBox = $('ban-appeal-status');
   const form = $('ban-appeal-form');
   $('appeal-error').textContent = '';
-  if (info.appealStatus === 'pending') {
+  $('ban-id-box').classList.toggle('hidden', suspended);
+  if (suspended) {
+    form.classList.add('hidden');
+    statusBox.classList.add('hidden');
+  } else if (info.appealStatus === 'pending') {
     form.classList.add('hidden');
     statusBox.classList.remove('hidden');
     statusBox.textContent = 'Your appeal was sent. We will look at it soon. ' +
@@ -2393,8 +2539,7 @@ function showBanPage(info) {
     form.classList.add('hidden');
     statusBox.classList.remove('hidden');
     statusBox.textContent = 'Your appeal was reviewed and rejected. ' +
-      (permanent ? 'This ban stays in place.'
-        : 'Chat opens again on ' + fmtBanDate(info.until) + '.');
+      'This ban stays in place.';
   } else if (info.appealStatus === 'appeal accepted') {
     form.classList.add('hidden');
     statusBox.classList.remove('hidden');
@@ -2407,7 +2552,8 @@ function showBanPage(info) {
 }
 $('btn-ban-rules').onclick = () => show('rules');
 $('btn-appeal').onclick = async () => {
-  if (!banInfo || !banInfo.banId) return;
+  // Suspensions cannot be appealed (the form is hidden for them too).
+  if (!banInfo || !banInfo.banId || banInfo.kind === 'suspension') return;
   const text = $('appeal-text').value.trim();
   if (!text) { $('appeal-error').textContent = 'Write a short appeal first.'; return; }
   $('btn-appeal').disabled = true;
