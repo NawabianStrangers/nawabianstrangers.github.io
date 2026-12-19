@@ -184,6 +184,12 @@
   .msg .not-sent{display:block;font-size:11.5px;font-weight:700;margin-top:4px;
     color:var(--danger-line);}
   .msg.me .not-sent{color:#ffd9d4;}
+  /* Text status under my latest message (no tick icons): "Sent" once
+     the server accepted it (partner away = buffered), "Seen" once the
+     partner's browser received it. White on the green bubble in both
+     themes; only the latest own message carries the label. */
+  .msg .msg-status{display:block;text-align:right;font-size:11px;font-weight:600;
+    line-height:1.3;margin-top:3px;color:rgba(255,255,255,.82);}
   /* Quoted original inside a reply bubble */
   .msg .quote{background:rgba(20,60,45,.07);border-left:3px solid var(--green);
     border-radius:8px;padding:6px 9px;margin-bottom:7px;font-size:13px;line-height:1.4;
@@ -693,7 +699,11 @@ let presence = {};             // pairId -> online bool
 let typingStopTimer = null;    // sender: send typing-stop after idle
 let lastTypingSent = 0;        // sender: throttle typing notifications
 let typingHideTimer = null;    // receiver: auto-hide typing indicator
+let currentRoomId = null;      // room of the current chat (seamless resume check)
 let reconnectTimer = null;
+let pendingSeenIds = [];       // partner message ids received while tab hidden; sent on return
+let disconnectNoticeTimer = null; // shows ONE connection-lost line only after the grace period
+const DISCONNECT_NOTICE_MS = 60000; // matches the server's 60 s disconnect grace
 let reconnectDelay = 1000;     // backoff, doubles up to 15s, reset on open
 let stopped = false;           // banned or replaced by another tab: no reconnect
 let banInfo = null;            // enforcement data while the ban page is shown
@@ -763,6 +773,7 @@ function connect() {
   ws.onopen = () => {
     wsReady = true;
     reconnectDelay = 1000;
+    clearTimeout(disconnectNoticeTimer);
     send({ type: 'hello', clientId: getClientId() });
   };
   ws.onmessage = (ev) => {
@@ -781,9 +792,20 @@ function connect() {
       return;
     }
     if (ev.code === 4003) { stopped = true; return; } // banned or suspended: no reconnect
+    // Silent reconnect: backgrounding a phone browser drops the socket,
+    // and the server holds the chat for a 60 s grace period, buffering
+    // the partner's messages meanwhile. So within that window we show
+    // nothing — status stays "Connected", no system lines pile up, and
+    // returning resumes the same chat seamlessly. Only if we are still
+    // disconnected after the grace period do we say so, once.
     if (inChat || searching) {
-      systemMsg('Connection lost. Reconnecting…');
-      setChatStatus('Reconnecting…');
+      clearTimeout(disconnectNoticeTimer);
+      disconnectNoticeTimer = setTimeout(() => {
+        if (!wsReady && (inChat || searching)) {
+          systemMsg('Connection lost. Reconnecting…');
+          setChatStatus('Reconnecting…');
+        }
+      }, DISCONNECT_NOTICE_MS);
     }
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(connect, reconnectDelay);
@@ -795,11 +817,46 @@ function connect() {
 // immediately when the tab becomes visible again instead of waiting
 // for the backoff timer.
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && !wsReady) connect();
+  if (document.hidden) return;
+  if (!wsReady) connect();
+  flushSeen(); // back in the browser: partner's "Sent" flips to "Seen"
 });
 window.addEventListener('online', () => { if (!wsReady) connect(); });
 function send(obj) {
   if (ws && wsReady) ws.send(JSON.stringify(obj));
+}
+
+// Tell the server I received these partner messages, so their status
+// label flips from "Sent" to "Seen". While this tab is hidden the ids
+// are held and flushed when the user returns to the browser.
+function sendSeen(ids) {
+  const list = (ids || []).filter((id) => typeof id === 'string' && id);
+  if (!list.length) return;
+  if (document.hidden) {
+    list.forEach((id) => { if (!pendingSeenIds.includes(id)) pendingSeenIds.push(id); });
+    return;
+  }
+  send({ type: 'seen', ids: list });
+}
+function flushSeen() {
+  if (!pendingSeenIds.length || document.hidden) return;
+  const ids = pendingSeenIds;
+  pendingSeenIds = [];
+  send({ type: 'seen', ids });
+}
+// Render the "Sent" / "Seen" text label on my latest own (non-blocked)
+// message only, Messenger-style; earlier labels are removed.
+function refreshStatusLabel() {
+  document.querySelectorAll('.msg-status').forEach((el) => el.remove());
+  const mine = document.querySelectorAll('.msg.me:not(.blocked)');
+  const last = mine[mine.length - 1];
+  if (!last) return;
+  const rec = msgStore[last.dataset.msgId];
+  if (!rec || !rec.status) return;
+  const label = document.createElement('span');
+  label.className = 'msg-status';
+  label.textContent = rec.status === 'seen' ? 'Seen' : 'Sent';
+  last.appendChild(label);
 }
 
 function handle(msg) {
@@ -811,7 +868,7 @@ function handle(msg) {
         // Reconnected after the server's grace period expired: the old
         // chat/search is gone.
         const wasInChat = inChat;
-        inChat = false; searching = false;
+        inChat = false; searching = false; currentRoomId = null;
         hideTyping(); clearBanner(); removeStayCard(); clearDraft(); updateComposer();
         if (wasInChat) {
           systemMsg('The connection was lost and the chat has ended.', false, true);
@@ -851,7 +908,18 @@ function handle(msg) {
     case 'matched': {
       // Always switch to the chat view: the inviter is on the landing
       // page when the friend accepts, and previously never transitioned.
+      // Seamless resume: reconnecting into the SAME chat we are already
+      // looking at (tab backgrounded, socket dropped, back within the
+      // server's grace period) keeps the existing message stream,
+      // counters and stay-card state exactly as they were — history
+      // replay then only appends what we missed (addMsg dedupes by id),
+      // and no "Reconnected" line is added. A resumed chat after a page
+      // reload has no stream yet, so it rebuilds from history, also
+      // silently.
+      const sameRoomResume = !!(msg.resumed && inChat && currentRoomId
+        && msg.roomId === currentRoomId && $('messages').children.length);
       searching = false; inChat = true;
+      currentRoomId = msg.roomId || null;
       currentPairId = msg.pairId || null;
       currentVia = msg.via || 'random';
       // Remember the pool this chat came from so Next / New chat search
@@ -860,51 +928,97 @@ function handle(msg) {
       // Next is ALWAYS visible, including friend chats: the friend stays
       // in the friend list and can be reconnected with later, so leaving
       // via Next to find a new stranger is always an option.
-      stayState = currentPairId ? 'linked' : 'idle';
+      if (!sameRoomResume) stayState = currentPairId ? 'linked' : 'idle';
       show('chat');
-      myMsgCount = 0;
-      themMsgCount = 0;
-      stayCardShown = false;
-      stayCardDismissed = false;
+      if (!sameRoomResume) {
+        myMsgCount = 0;
+        themMsgCount = 0;
+        stayCardShown = false;
+        stayCardDismissed = false;
+        $('messages').innerHTML = '';
+        msgStore = {};
+        clearReply();
+        closeReactionBar();
+        if (!msg.resumed) clearDraft();
+        clearBanner();
+      }
       $('chat-searching').classList.add('hidden');
       $('chat-main').classList.remove('hidden');
-      $('messages').innerHTML = '';
-      msgStore = {};
-      clearReply();
-      closeReactionBar();
-      if (!msg.resumed) clearDraft();
-      clearBanner();
       updateComposer();
       if (msg.via === 'friend') {
         const f = loadFriends().find((x) => x.pairId === currentPairId);
         $('chat-who').textContent = f ? f.nickname : 'Friend';
-        systemMsg(msg.resumed
-          ? 'Reconnected to your friend.'
-          : 'You are now chatting with your friend. Say hello!');
+        if (!msg.resumed) {
+          systemMsg('You are now chatting with your friend. Say hello!');
+        }
       } else {
         $('chat-who').textContent = 'Stranger';
-        systemMsg(msg.resumed
-          ? 'Reconnected to the stranger.'
-          : msg.pool === 'nawabian'
+        if (!msg.resumed) {
+          systemMsg(msg.pool === 'nawabian'
             ? 'You are now chatting with a random Nawabian stranger.'
             : 'You are now chatting with a random stranger.');
+        }
       }
       // Replay without triggering the stay card mid-history; check once
-      // afterwards so the card lands at the end of the stream.
+      // afterwards so the card lands at the end of the stream. On a
+      // same-room resume every already-shown message dedupes, so counts
+      // only grow by the messages missed while away.
       replayingHistory = true;
-      (msg.history || []).forEach((m) => addMsg(m.text, m.mine ? 'me' : 'them',
-        { id: m.id, quote: m.quote, reactions: m.reactions }));
+      (msg.history || []).forEach((m) => {
+        const existing = msgStore[m.id];
+        if (existing) {
+          // Already on screen (same-room resume): only refresh the
+          // reaction badge, which may have changed while we were away.
+          if (m.reactions) {
+            existing.mine = m.reactions.mine || null;
+            existing.theirs = m.reactions.theirs || null;
+            renderReactionBadge(existing);
+          }
+          if (m.mine && m.seen) existing.status = 'seen';
+          else if (m.mine && !existing.status) existing.status = 'sent';
+          return;
+        }
+        addMsg(m.text, m.mine ? 'me' : 'them',
+          { id: m.id, quote: m.quote, reactions: m.reactions,
+            status: m.mine ? (m.seen ? 'seen' : 'sent') : null });
+      });
       replayingHistory = false;
+      // Everything of theirs in history is now in front of me (or held
+      // until the tab is visible again): their "Sent" becomes "Seen".
+      sendSeen((msg.history || []).filter((m) => !m.mine).map((m) => m.id));
+      refreshStatusLabel();
       maybeShowStayCard();
       setChatStatus('Connected');
-      $('composer').focus();
+      if (!sameRoomResume) $('composer').focus();
       break;
     }
 
     case 'message':
       hideTyping();
       addMsg(msg.text, 'them', { id: msg.id, quote: msg.quote });
+      if (msg.id) sendSeen([msg.id]);
       break;
+
+    case 'message_ack': {
+      // Server accepted my message (delivered, or buffered while the
+      // partner is away): label shows "Sent" until they receive it.
+      const rec = msg.id ? msgStore[msg.id] : null;
+      if (rec && rec.who === 'me' && !rec.blocked && rec.status !== 'seen') {
+        rec.status = 'sent';
+        refreshStatusLabel();
+      }
+      break;
+    }
+
+    case 'message_seen': {
+      // Partner's browser received these: "Sent" flips to "Seen".
+      (msg.ids || []).forEach((id) => {
+        const rec = msgStore[id];
+        if (rec && rec.who === 'me') rec.status = 'seen';
+      });
+      refreshStatusLabel();
+      break;
+    }
 
     case 'message_id': {
       // Server replaced the id we generated (invalid/duplicate): remap
@@ -931,18 +1045,22 @@ function handle(msg) {
       break;
 
     case 'stranger_away':
+      // Partner backgrounded their browser; the server holds the chat
+      // for the 60 s grace period and buffers our messages. Show
+      // nothing: status stays "Connected", no system line — only the
+      // typing indicator clears, since they are not typing now.
       hideTyping();
-      systemMsg('The stranger lost connection. Waiting for them to reconnect…');
-      setChatStatus('Stranger reconnecting…');
       break;
 
     case 'stranger_back':
-      systemMsg('The stranger reconnected.');
+      // Partner returned within grace; buffered messages were already
+      // delivered to them. Silent, like the away side.
       if (inChat) setChatStatus('Connected');
       break;
 
     case 'stranger_left':
       inChat = false;
+      currentRoomId = null;
       hideTyping();
       clearBanner();
       removeStayCard();
@@ -966,12 +1084,14 @@ function handle(msg) {
       const rec = msg.id ? msgStore[msg.id] : null;
       if (rec && !rec.blocked) {
         rec.blocked = true;
+        rec.status = null; // not sent: no Sent/Seen label on this bubble
         rec.el.classList.add('blocked');
         const label = document.createElement('span');
         label.className = 'not-sent';
         label.textContent = 'Not sent — contact details are not allowed';
         rec.el.appendChild(label);
         if (rec.who === 'me' && myMsgCount > 0) myMsgCount--;
+        refreshStatusLabel();
         closeReactionBar();
       }
       systemMsg(msg.message || 'Message not sent: sharing links, phone numbers ' +
@@ -1167,6 +1287,7 @@ function addMsg(text, who, opts) {
   el.appendChild(replyBtn);
   const rec = {
     text, who, el,
+    status: who === 'me' ? (opts.status || null) : null, // 'sent' | 'seen' | null
     mine: (opts.reactions && opts.reactions.mine) || null,
     theirs: (opts.reactions && opts.reactions.theirs) || null,
   };
@@ -1711,6 +1832,7 @@ $('btn-next').onclick = () => {
   removeStayCard();
   clearDraft();
   inChat = false;
+  currentRoomId = null;
   updateComposer();
   $('messages').innerHTML = '';
   msgStore = {};
