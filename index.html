@@ -969,7 +969,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-19-seo-verify';
+const FRONTEND_VERSION = '2026-12-19-typing-stayfix';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -1204,6 +1204,7 @@ function refreshStatusLabel() {
   label.className = 'msg-status';
   label.textContent = rec.status === 'seen' ? 'Seen' : 'Sent';
   last.after(label); // below the bubble, not inside it
+  pinTypingToEnd(); // typing indicator stays below the label, at the end
 }
 
 function handle(msg) {
@@ -1305,6 +1306,7 @@ function handle(msg) {
       // in the friend list and can be reconnected with later, so leaving
       // via Next to find a new stranger is always an option.
       if (!sameRoomResume) stayState = currentPairId ? 'linked' : 'idle';
+      if (currentPairId) { stayState = 'linked'; removeStayCard(); clearBanner(); }
       show('chat');
       if (!sameRoomResume) {
         myMsgCount = 0;
@@ -1544,9 +1546,10 @@ function handle(msg) {
       break;
 
     case 'stay_requested':
+      removeStayCard(); // the banner replaces the card; never both
       showBanner('The stranger would like to stay in touch, so you can chat again later. ' +
         'You will both stay anonymous.', [
-        { label: 'Accept', primary: true, fn: () => { send({ type: 'stay_response', accept: true }); clearBanner(); } },
+        { label: 'Accept', primary: true, fn: () => { send({ type: 'stay_response', accept: true }); clearBanner(); removeStayCard(); } },
         { label: 'Decline', fn: () => { send({ type: 'stay_response', accept: false }); clearBanner(); } },
       ]);
       break;
@@ -1557,8 +1560,10 @@ function handle(msg) {
       break;
 
     case 'stay_linked': {
+      const alreadyLinkedHere = stayState === 'linked' && currentPairId === msg.pairId;
       stayState = 'linked';
       removeStayCard();
+      clearBanner();
       // The partner is a friend now, even though this started as a
       // random chat: record the pairing. Next stays visible — the
       // friend is saved in the friend list for later either way.
@@ -1567,8 +1572,10 @@ function handle(msg) {
       if (!friends.some((f) => f.pairId === msg.pairId)) {
         friends.push({ pairId: msg.pairId, code: msg.code, nickname: 'Friend ' + (friends.length + 1) });
         saveFriends(friends);
-        promptNickname(msg.pairId, msg.code);
-      } else {
+        // A re-confirmation of a link already made in this chat must
+        // not reopen the nickname flow.
+        if (!alreadyLinkedHere) promptNickname(msg.pairId, msg.code);
+      } else if (!alreadyLinkedHere) {
         toast('You are already saved as friends.');
       }
       renderFriends();
@@ -1643,6 +1650,26 @@ function scrollMessages() {
   const box = $('messages');
   box.scrollTop = box.scrollHeight;
 }
+// The typing indicator must always be the LAST element in the message
+// stream, below the newest message — never stranded above a message
+// that was sent while the partner was typing. Everything appended to
+// the stream (bubbles, system lines, cards) therefore goes in BEFORE
+// the typing element when it is showing.
+function appendToMessages(el) {
+  const box = $('messages');
+  const typing = $('typing-el');
+  if (typing && typing.parentNode === box) box.insertBefore(el, typing);
+  else box.appendChild(el);
+}
+// Re-pin an already-showing typing indicator to the end (e.g. after
+// the Sent/Seen label is re-rendered). Returns true if it moved.
+function pinTypingToEnd() {
+  const box = $('messages');
+  const el = $('typing-el');
+  if (!el || el.parentNode !== box || el === box.lastElementChild) return false;
+  box.appendChild(el);
+  return true;
+}
 function newMessageId() {
   return crypto.randomUUID ? crypto.randomUUID()
     : 'm-' + Date.now() + '-' + Math.random().toString(16).slice(2);
@@ -1710,7 +1737,7 @@ function addMsg(text, who, opts) {
   msgStore[id] = rec;
   renderReactionBadge(rec);
   attachBubbleGestures(el, id);
-  $('messages').appendChild(el);
+  appendToMessages(el); // above the typing indicator, which stays last
   // Keep the Sent/Seen label on my latest own message immediately, not
   // only when the ack arrives (a lost ack must not leave the label
   // stuck on an earlier bubble or missing entirely).
@@ -1855,7 +1882,7 @@ function systemMsg(text, warn, left) {
   const el = document.createElement('div');
   el.className = 'sys' + (warn ? ' warn' : '') + (left ? ' left' : '');
   el.textContent = text;
-  $('messages').appendChild(el);
+  appendToMessages(el); // above the typing indicator, which stays last
   scrollMessages();
 }
 // Idempotent: repeated typing events only refresh the expiry timer,
@@ -1879,6 +1906,10 @@ function showTyping() {
     el.className = 'typing';
     el.id = 'typing-el';
     $('messages').appendChild(el);
+    scrollMessages();
+  } else if (pinTypingToEnd()) {
+    // It had been left above a newer message; moving it back to the
+    // end must keep it in view.
     scrollMessages();
   }
   el.textContent = typingLabel();
@@ -1939,7 +1970,7 @@ function maybeShowStayCard() {
   stayBtn.className = 'btn';
   stayBtn.textContent = 'Stay in touch';
   stayBtn.onclick = () => {
-    if (inChat && stayState === 'idle') send({ type: 'stay_request' });
+    if (inChat && stayState === 'idle' && !currentPairId) send({ type: 'stay_request' });
     removeStayCard();
   };
   const noBtn = document.createElement('button');
@@ -1949,10 +1980,7 @@ function maybeShowStayCard() {
   row.appendChild(stayBtn);
   row.appendChild(noBtn);
   card.appendChild(row);
-  // Keep the typing indicator below the card if it is showing.
-  const typing = $('typing-el');
-  if (typing) $('messages').insertBefore(card, typing);
-  else $('messages').appendChild(card);
+  appendToMessages(card); // typing indicator stays below the card
   scrollMessages();
 }
 function removeStayCard() {
@@ -1965,6 +1993,7 @@ function removeStayCard() {
 // current pool (the pool this chat came from, or the last selected
 // pool for a friend chat opened from home).
 function showChatOverCard() {
+  hideTyping(); // nobody is typing in a finished chat
   const old = $('chat-over-card');
   if (old) old.remove();
   const card = document.createElement('div');
