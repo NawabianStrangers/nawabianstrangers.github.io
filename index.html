@@ -247,6 +247,20 @@
   .chat-menu .menu-item .switch input:checked + .track::after{transform:translateX(21px);}
   .messages{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:8px;
     padding:6px 2px 12px;min-height:0;}
+  /* Wrapper so the new-message pill can overlay the bottom of the
+     message list, just above the composer (Messenger-style). */
+  .messages-wrap{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;}
+  /* Shown only while scrolled up reading old messages and the partner
+     sends new ones: preview of the latest, tap to jump to it. Theme-
+     aware via ink/bg (inverts in night mode, like the Next pill). */
+  .new-msg-pill{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;z-index:40;
+    display:flex;align-items:center;gap:8px;max-width:88%;border:none;cursor:pointer;
+    background:var(--ink);color:var(--bg);border-radius:999px;padding:9px 15px;
+    font-family:inherit;font-size:14px;font-weight:600;
+    box-shadow:0 8px 24px rgba(20,60,45,.28);}
+  .new-msg-pill .nmp-dot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:#0fa47a;}
+  .new-msg-pill .nmp-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .new-msg-pill svg{flex:0 0 auto;width:16px;height:16px;display:block;}
   .msg{max-width:80%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:1.45;
     word-wrap:break-word;white-space:pre-wrap;position:relative;
     /* Horizontal drags are swipe-to-reply (handled in JS); vertical
@@ -856,7 +870,14 @@
     </div>
 
     <div id="chat-main" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
-      <div class="messages" id="messages"></div>
+      <div class="messages-wrap">
+        <div class="messages" id="messages"></div>
+        <button class="new-msg-pill hidden" id="new-msg-pill" type="button" aria-label="Jump to new messages">
+          <span class="nmp-dot" aria-hidden="true"></span>
+          <span class="nmp-text" id="new-msg-pill-text"></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+      </div>
       <div id="banner-slot"></div>
       <div class="reply-bar hidden" id="reply-bar">
         <div class="rtext"><span class="rwho" id="reply-who"></span><span class="rsnip" id="reply-snip"></span></div>
@@ -970,7 +991,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-19-unfriend-notsent';
+const FRONTEND_VERSION = '2026-12-19-unfriend-notsent-pill';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -1104,7 +1125,7 @@ function syncViewportHeight() {
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', () => {
     syncViewportHeight();
-    if (inChat) scrollMessages(); // keep the latest message in view above the keyboard
+    if (inChat) scrollMessagesIfPinned(); // keep latest in view above keyboard, unless reading up
   });
   window.visualViewport.addEventListener('scroll', syncViewportHeight);
 }
@@ -1692,10 +1713,49 @@ function clearDraft() {
   clearReply();
   closeReactionBar();
 }
+// Messenger-style scroll behavior: while the user is at/near the
+// bottom ("pinned"), new content auto-scrolls as before. Once they
+// scroll up to read old messages, incoming messages must NOT yank the
+// view down — a pill above the composer previews the latest one and
+// tapping it (or scrolling back down manually) returns to the bottom.
+// Own sent messages always scroll to the bottom.
+const NEAR_BOTTOM_PX = 120;
+let stickToBottom = true;   // user is at/near the bottom of the stream
+let unreadWhileUp = 0;      // partner messages arrived while scrolled up
+function isNearBottom() {
+  const box = $('messages');
+  return box.scrollHeight - box.scrollTop - box.clientHeight <= NEAR_BOTTOM_PX;
+}
+function hideNewMsgPill() {
+  unreadWhileUp = 0;
+  const pill = $('new-msg-pill');
+  if (pill) pill.classList.add('hidden');
+}
+function showNewMsgPill(previewText) {
+  unreadWhileUp++;
+  const clean = String(previewText || '').replace(/\s+/g, ' ').trim();
+  const preview = clean.length > 42 ? clean.slice(0, 42) + '…' : clean;
+  $('new-msg-pill-text').textContent = unreadWhileUp > 1
+    ? unreadWhileUp + ' new · ' + preview
+    : preview;
+  $('new-msg-pill').classList.remove('hidden');
+}
 function scrollMessages() {
   const box = $('messages');
   box.scrollTop = box.scrollHeight;
+  stickToBottom = true;
+  hideNewMsgPill();
 }
+// Auto-scroll only when pinned to the bottom; scrolled-up readers are
+// left where they are (typing/system lines/cards included).
+function scrollMessagesIfPinned() {
+  if (stickToBottom) scrollMessages();
+}
+$('new-msg-pill').addEventListener('click', scrollMessages);
+$('messages').addEventListener('scroll', () => {
+  stickToBottom = isNearBottom();
+  if (stickToBottom) hideNewMsgPill(); // manually scrolled back down
+});
 // The typing indicator must always be the LAST element in the message
 // stream, below the newest message — never stranded above a message
 // that was sent while the partner was typing. Everything appended to
@@ -1788,7 +1848,9 @@ function addMsg(text, who, opts) {
   // only when the ack arrives (a lost ack must not leave the label
   // stuck on an earlier bubble or missing entirely).
   if (who === 'me') refreshStatusLabel();
-  scrollMessages();
+  if (who === 'me' || replayingHistory) scrollMessages(); // own messages always jump down
+  else if (stickToBottom) scrollMessages();
+  else showNewMsgPill(text); // scrolled up: preview pill, no yank down
   if (who === 'me') myMsgCount++; else themMsgCount++;
   syncSavedChat(); // whole-chat save keeps up with every new message
   if (!replayingHistory) maybeShowStayCard();
@@ -1929,7 +1991,7 @@ function systemMsg(text, warn, left) {
   el.className = 'sys' + (warn ? ' warn' : '') + (left ? ' left' : '');
   el.textContent = text;
   appendToMessages(el); // above the typing indicator, which stays last
-  scrollMessages();
+  scrollMessagesIfPinned();
 }
 // Idempotent: repeated typing events only refresh the expiry timer,
 // they never destroy/recreate the element (that caused visible flicker).
@@ -1952,11 +2014,12 @@ function showTyping() {
     el.className = 'typing';
     el.id = 'typing-el';
     $('messages').appendChild(el);
-    scrollMessages();
+    scrollMessagesIfPinned();
   } else if (pinTypingToEnd()) {
     // It had been left above a newer message; moving it back to the
-    // end must keep it in view.
-    scrollMessages();
+    // end keeps it in view for pinned readers (never yanks scrolled-up
+    // readers down).
+    scrollMessagesIfPinned();
   }
   el.textContent = typingLabel();
   clearTimeout(typingHideTimer);
@@ -2027,7 +2090,7 @@ function maybeShowStayCard() {
   row.appendChild(noBtn);
   card.appendChild(row);
   appendToMessages(card); // typing indicator stays below the card
-  scrollMessages();
+  scrollMessagesIfPinned();
 }
 function removeStayCard() {
   const card = $('stay-card');
@@ -2068,7 +2131,7 @@ function showChatOverCard() {
   row.appendChild(newBtn);
   card.appendChild(row);
   $('messages').appendChild(card);
-  scrollMessages();
+  scrollMessagesIfPinned();
 }
 
 // ---------- modal ----------
@@ -2318,7 +2381,7 @@ $('btn-send').addEventListener('pointerdown', (e) => {
 $('btn-send').onclick = sendMessage;
 // When the keyboard opens, keep the latest message visible above it.
 $('composer').addEventListener('focus', () => {
-  setTimeout(scrollMessages, 300);
+  setTimeout(scrollMessagesIfPinned, 300);
 });
 $('composer').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
