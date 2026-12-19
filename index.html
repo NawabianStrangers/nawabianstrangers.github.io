@@ -361,10 +361,7 @@
   footer a{color:var(--green-dark);font-weight:600;text-decoration:none;}
   footer .footer-safety{max-width:420px;margin:0 auto;}
   footer .nowrap{white-space:nowrap;}
-  footer .footer-links{margin-top:10px;font-size:13px;}
-  footer .footer-tagline{margin-top:6px;}
-  footer .footer-credit{margin-top:0;font-size:12px;letter-spacing:.02em;}
-  footer .footer-credit strong{color:var(--green-dark);font-weight:700;}
+  footer .footer-links{margin-top:2px;font-size:13px;}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);
     color:var(--bg);padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;
     box-shadow:0 6px 20px rgba(0,0,0,.2);z-index:50;max-width:90vw;text-align:center;}
@@ -392,6 +389,50 @@
   .saved-item .chev{color:var(--muted);font-size:20px;flex:0 0 auto;}
   .saved-transcript{display:flex;flex-direction:column;gap:8px;}
   .saved-transcript .msg{cursor:default;user-select:text;-webkit-user-select:text;}
+
+  /* Help Center: header card with the green/red circles, quick chips,
+     FAQ accordion, and the write-to-us form. Theme-aware via the same
+     variables as the rest of the site. */
+  .help-head{text-align:center;padding:20px 18px 16px;}
+  .help-circles{display:flex;justify-content:center;margin-bottom:10px;}
+  .help-circles .cc{width:30px;height:30px;border-radius:50%;border:2px solid var(--card);}
+  .help-circles .cc.green{background:#0fa47a;}
+  .help-circles .cc.red{background:#f4536a;margin-left:-11px;}
+  .help-head h1{font-size:24px;font-weight:800;letter-spacing:-.02em;}
+  .help-head p{color:var(--muted);font-size:14px;line-height:1.55;margin-top:5px;}
+  .help-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;}
+  .help-chip{border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:999px;padding:8px 15px;font-size:13.5px;font-weight:700;cursor:pointer;
+    font-family:inherit;}
+  .help-chip:hover{border-color:var(--green);color:var(--green-dark);}
+  .faq-item{border:1.5px solid var(--line);background:var(--card);border-radius:14px;
+    margin-bottom:9px;overflow:hidden;}
+  .faq-item summary{cursor:pointer;list-style:none;display:flex;align-items:center;
+    gap:10px;padding:14px 16px;font-size:14.5px;font-weight:700;}
+  .faq-item summary::-webkit-details-marker{display:none;}
+  .faq-item summary .plus{margin-left:auto;color:var(--green-dark);font-size:19px;
+    font-weight:700;flex:0 0 auto;transition:transform .15s ease;}
+  .faq-item[open] summary .plus{transform:rotate(45deg);}
+  .faq-item .faq-a{padding:0 16px 15px;color:var(--doc-ink);font-size:14.5px;line-height:1.6;}
+  .help-tabs{display:flex;gap:6px;background:var(--green-soft);border-radius:999px;
+    padding:5px;margin-bottom:16px;}
+  .help-tab{flex:1;border:none;background:none;cursor:pointer;border-radius:999px;
+    padding:10px 4px;font-size:13.5px;font-weight:700;color:var(--muted);font-family:inherit;}
+  .help-tab.selected{background:var(--card);color:var(--ink);
+    box-shadow:0 1px 5px var(--shadow);}
+  .help-field{margin-bottom:14px;}
+  .help-field label{display:block;font-size:14px;font-weight:700;margin-bottom:7px;}
+  .help-field label .opt{color:var(--muted);font-weight:600;}
+  .help-field input,.help-field select,.help-field textarea{width:100%;
+    border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:15px;
+    font-family:inherit;background:var(--card);color:var(--ink);}
+  .help-field textarea{resize:vertical;min-height:110px;}
+  .help-field input:focus,.help-field select:focus,.help-field textarea:focus{
+    outline:none;border-color:var(--green);}
+  .help-count{text-align:right;color:var(--muted);font-size:12px;margin-top:4px;}
+  .help-status{font-size:14px;line-height:1.55;margin-top:10px;}
+  .help-status.ok{color:var(--green-dark);font-weight:700;}
+  .help-status.err{color:var(--danger);font-weight:600;}
 
   /* Ban / suspension page (shown instead of the site while banned) */
   .ban-wrap{text-align:center;padding-top:8px;}
@@ -555,7 +596,9 @@
       <p>Any user can report a chat. A reported chat is saved and reviewed by
         our admin team; reporting does not ban anyone automatically. After
         reviewing, the admin may suspend or ban users who break these rules.
-        Bans may apply to your connection and browser identity.</p>
+        Suspensions and bans apply to your browser identity only — never to
+        your IP address or connection, so other people sharing your WiFi are
+        never punished for your actions.</p>
       <p>You can also <strong>block</strong> the person you are chatting with from
         the chat menu: the chat ends, any friendship with them is removed, and
         you will not be matched with them again. Blocking is not a report and
@@ -590,11 +633,15 @@
       <p>You are talking to strangers. Never share personal information, never send
         money, and leave any conversation that makes you uncomfortable. If you are
         in distress, contact Kaan Pete Roi on 09612-119911, or call 999 in an emergency.</p>
-      <h2>8. Availability</h2>
+      <h2>8. Help Center messages</h2>
+      <p>You can write to us from the Help Center (contact, feature request or
+        report). Please do not include passwords or other private details in
+        your message. If you give an email address, we use it only to reply.</p>
+      <h2>9. Availability</h2>
       <p>The service is provided “as is”, free of charge, with no guarantee of
         availability, matching speed, or that another user will behave. We may
         change or discontinue the service at any time.</p>
-      <h2>9. Changes</h2>
+      <h2>10. Changes</h2>
       <p>We may update these terms. Continuing to use the service after a change
         means you accept the updated terms.</p>
     </div>
@@ -619,16 +666,19 @@
       <p>If a chat is reported, a copy of that conversation is saved so our
         admin team can review it and decide whether action is needed. A report
         also records both users' IP addresses and anonymous browser IDs so the
-        admin can act on the right person if the rules were broken.</p>
+        admin can act on the right browser if the rules were broken.
+        Punishment itself applies to the browser identity only, never to
+        an IP address or shared connection.</p>
       <h2>Flagged messages</h2>
       <p>Messages containing sexual or abusive language are automatically flagged
         and saved — together with the surrounding conversation, the sender's IP
         address and anonymous browser ID — so the admin can review them and act
         on repeat offenders. We also store the sender's current violation count
         and automatic-escalation stage (how many automatic suspensions they have
-        already served) with that IP address and browser ID, so the 1-hour and
-        12-hour suspensions and the final permanent ban can be enforced. Clean
-        chats are never saved this way.</p>
+        already served) against that browser ID only, so the 1-hour and
+        12-hour suspensions and the final permanent ban can be enforced.
+        Nobody is ever suspended or banned by IP address. Clean chats are
+        never saved this way.</p>
       <h2>Anonymous browser ID and friends</h2>
       <p>Your browser stores a random anonymous ID, plus any friends you mutually
         agreed to stay in touch with (a nickname you choose and a secret reconnect
@@ -648,18 +698,127 @@
         whole conversation is saved. It is never sent to or stored on our
         server or database, we cannot see it, and deleting it (or clearing
         your browser data) removes it completely.</p>
+      <h2>Help Center messages</h2>
+      <p>Messages you send from the Help Center (contact, feature request or
+        report) are stored so our team can read and act on them in the admin
+        panel, together with your anonymous browser ID and IP address. An
+        email address is optional; if you give one, it is shown only to our
+        team and used only to reply to you.</p>
       <h2>Technical data</h2>
       <p>Like any website, our server sees your IP address while you are connected.
-        It is used to run the service and to enforce suspensions and bans, not to
-        identify you. We also count anonymous daily totals — how many browsers
+        It is used to run the service and to limit spam, never to suspend or
+        ban you — punishment applies to your browser identity only, so people
+        sharing your connection are never punished for your actions. It is not
+        used to identify you. We also count anonymous daily totals — how many browsers
         visited and how many matches were made — to understand usage; these are
         aggregate numbers, not profiles.</p>
       <h2>Children</h2>
       <p>This service is for adults (18+) only. We do not knowingly collect data
         from anyone under 18.</p>
       <h2>Contact</h2>
-      <p>Questions about privacy can be sent to the site operator through the
-        community channels where this site was shared.</p>
+      <p>Questions about privacy can be sent through the Help Center
+        (the Helps link on the home page).</p>
+    </div>
+  </section>
+
+  <!-- ============ HELP CENTER ============ -->
+  <section id="view-help" class="hidden">
+    <header class="top">
+      <button class="backbtn" data-back aria-label="Back">&#8249;</button>
+      <div class="pagetitle">Helps</div>
+    </header>
+
+    <div class="card help-head">
+      <div class="help-circles" aria-hidden="true"><span class="cc green"></span><span class="cc red"></span></div>
+      <h1>Help Center</h1>
+      <p>Answers to common questions, and a quick way to reach us.</p>
+      <div class="help-chips">
+        <button class="help-chip" type="button" data-help-chip="faq">Common questions</button>
+        <button class="help-chip" type="button" data-help-chip="contact">Contact us</button>
+        <button class="help-chip" type="button" data-help-chip="feature">Request a feature</button>
+        <button class="help-chip" type="button" data-help-chip="report">Report</button>
+      </div>
+    </div>
+
+    <div class="section-title" id="help-faq-title">Common questions</div>
+    <div id="help-faq">
+      <details class="faq-item"><summary>How does Nawabian Strangers work?<span class="plus">+</span></summary>
+        <p class="faq-a">Tap Start chatting, agree to the rules, and you are paired with one random stranger for a private text chat. Tap Next any time to leave and meet someone new, or end the chat from the ⋮ menu. There are no accounts or profiles.</p></details>
+      <details class="faq-item"><summary>Only Nawabian or Worldwide — what is the difference?<span class="plus">+</span></summary>
+        <p class="faq-a">Only Nawabian matches you with people who also chose the Nawabian community pool. Worldwide matches you with anyone, anywhere. The two pools never mix. Choosing Only Nawabian is self-declared — we do not verify who is really a Nawabian, so use the same care as with any stranger.</p></details>
+      <details class="faq-item"><summary>Is Nawabian Strangers a dating site?<span class="plus">+</span></summary>
+        <p class="faq-a">No. It is an anonymous text chat for conversation. Sexual content is against the rules, and sharing contact details is blocked.</p></details>
+      <details class="faq-item"><summary>Is it free? Do I need an account?<span class="plus">+</span></summary>
+        <p class="faq-a">Yes, it is free, and no account, name, email or photo is needed. Your browser keeps a random anonymous ID so features like friends, blocks and suspensions can work.</p></details>
+      <details class="faq-item"><summary>Are my chats saved?<span class="plus">+</span></summary>
+        <p class="faq-a">No. Chats are deleted when they end. The only exceptions are a chat someone reports and messages with sexual or abusive language, which are flagged and saved so our team can review them. A chat you save yourself stays only in your own browser.</p></details>
+      <details class="faq-item"><summary>Can I save a chat?<span class="plus">+</span></summary>
+        <p class="faq-a">Yes — during a chat, open the ⋮ menu and tap “Save chat on this phone”. The saved copy keeps updating until the chat ends, so the whole conversation is saved, only in your browser and never on our server. Find saved chats under the bookmark icon on the home page, and delete them any time.</p></details>
+      <details class="faq-item"><summary>Can anyone read my chat?<span class="plus">+</span></summary>
+        <p class="faq-a">Only you and the person you are chatting with see it live. Our team can only see a chat if it is reported, or the flagged messages if sexual or abusive language is detected. Clean, unreported chats are never read or stored.</p></details>
+      <details class="faq-item"><summary>If chats are not saved, how is a report checked?<span class="plus">+</span></summary>
+        <p class="faq-a">When you tap Report, a copy of that one chat is saved at that moment and sent to our team. Reporting does not ban anyone automatically — the team reviews the transcript and decides.</p></details>
+      <details class="faq-item"><summary>How do suspensions and bans work?<span class="plus">+</span></summary>
+        <p class="faq-a">Sexual or abusive language is flagged automatically and escalates: 3 violations suspend you for 1 hour, another 3 suspend you for 12 hours, and one more violation after that permanently bans you. Our team can also suspend (1 hour to 30 days) or ban after reviewing a report. Suspensions cannot be appealed; a permanent ban can be appealed once from the ban page. Punishment applies to your browser only, never to your whole connection or WiFi.</p></details>
+      <details class="faq-item"><summary>How do I report or block someone?<span class="plus">+</span></summary>
+        <p class="faq-a">Open the ⋮ menu in the chat. Report sends the chat to our team for review and ends the chat. Block ends the chat and makes sure you are never matched with that person again; they are not told. Blocking does not punish them — use Report for rule-breaking.</p></details>
+      <details class="faq-item"><summary>I ended a chat by mistake. Can I go back?<span class="plus">+</span></summary>
+        <p class="faq-a">No — once a chat ends, it is gone and the stranger cannot be found again, unless you had already agreed to stay in touch as friends. If your browser or app only went to the background briefly, the chat is held for up to a minute and resumes when you return.</p></details>
+      <details class="faq-item"><summary>How do I keep in touch with a stranger?<span class="plus">+</span></summary>
+        <p class="faq-a">After you have both sent at least 15 messages, a “Stay in touch” card appears. If you both agree, you are saved as anonymous friends on the home page and can invite each other to chat again. It is always mutual, and your real identity is never revealed. A reconnect code can restore a friend if you clear your browser data.</p></details>
+      <details class="faq-item"><summary>Someone is sharing their phone number or name. What can I do?<span class="plus">+</span></summary>
+        <p class="faq-a">Links, phone numbers and email addresses are blocked automatically and never delivered. If someone tries to move the chat elsewhere or shares personal details in words, do not follow them — report or block them from the ⋮ menu, or tap Next.</p></details>
+      <details class="faq-item"><summary>Why was my message not sent?<span class="plus">+</span></summary>
+        <p class="faq-a">Messages containing a link, phone number or email address are blocked to keep everyone anonymous, and your bubble is marked “Not sent”. Blocked attempts do not count as violations. Rephrase without the contact detail and send again.</p></details>
+      <details class="faq-item"><summary>Can I talk about religion or politics?<span class="plus">+</span></summary>
+        <p class="faq-a">You can discuss any topic respectfully. Harassment, threats, bullying and hate of any kind are against the rules, whatever the topic. If a conversation makes you uncomfortable, tap Next or block the person.</p></details>
+      <details class="faq-item"><summary>Why am I suspended or banned?<span class="plus">+</span></summary>
+        <p class="faq-a">The page you see explains the reason and, for automatic punishment, the words that broke the rules. A suspension shows a countdown and reopens by itself; it cannot be appealed. A permanent ban shows a Ban ID and an appeal form you can use once. If you think it was a mistake, appeal the ban, or write to us below.</p></details>
+      <details class="faq-item"><summary>Is there an app?<span class="plus">+</span></summary>
+        <p class="faq-a">No app is needed — the site works in your phone or computer browser. You can add it to your home screen from your browser menu for quick access.</p></details>
+      <details class="faq-item"><summary>Staying safe<span class="plus">+</span></summary>
+        <p class="faq-a">Never share your name, address, phone number, photos or money with a stranger, and never move to another app because someone asks. Leave any chat that makes you uncomfortable. If you are feeling low or unsafe, talk to Kaan Pete Roi on 09612-119911 (free and confidential), or call 999 in an emergency.</p></details>
+    </div>
+
+    <div class="section-title" id="help-write-title">Write to us</div>
+    <div class="card">
+      <p class="note" style="margin-top:0">For things the Report button in the chat cannot cover.
+        Reporting inside the chat is faster and saves the chat for us; a chat
+        that has ended is already deleted, so describe what happened.</p>
+      <div class="help-tabs" role="tablist" aria-label="Message type">
+        <button class="help-tab selected" type="button" data-help-type="contact">Contact us</button>
+        <button class="help-tab" type="button" data-help-type="feature">Request a feature</button>
+        <button class="help-tab" type="button" data-help-type="report">Report</button>
+      </div>
+      <div class="help-field hidden" id="help-category-row">
+        <label for="help-category">What happened?</label>
+        <select id="help-category">
+          <option>Harassment or abuse</option>
+          <option>Sexual content</option>
+          <option>Spam or advertising</option>
+          <option>Sharing personal details</option>
+          <option>Bug or technical problem</option>
+          <option>Something else</option>
+        </select>
+      </div>
+      <div class="help-field">
+        <label for="help-when">When did it happen? <span class="opt">(optional)</span></label>
+        <input id="help-when" type="text" maxlength="100" placeholder="For example: today around 9 pm">
+      </div>
+      <div class="help-field">
+        <label for="help-description">What happened?</label>
+        <textarea id="help-description" maxlength="1000"
+          placeholder="Describe what happened. Do not include your password or other private details."></textarea>
+        <div class="help-count"><span id="help-count">0</span> / 1000</div>
+      </div>
+      <div class="help-field">
+        <label for="help-email">Your email <span class="opt">(optional, but without it we cannot reply to you)</span></label>
+        <input id="help-email" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <button class="btn" id="btn-help-send" type="button">Send</button>
+      <p class="note" style="margin:10px 0 0">We only use what you write here to answer you.
+        See the <a href="#" data-doc="privacy">Privacy Policy</a>.</p>
+      <p class="help-status hidden" id="help-status"></p>
     </div>
   </section>
 
@@ -793,9 +952,8 @@
     confidential: <a class="nowrap" href="tel:+8809612119911">09612-119911</a>
     Emergency: <a class="nowrap" href="tel:999">999</a></p>
   <p class="footer-links"><a href="#" data-doc="terms">Terms</a> ·
-    <a href="#" data-doc="privacy">Privacy Policy</a></p>
-  <p class="footer-tagline">Nawabian Strangers — anonymous, 18+, text only.</p>
-  <p class="footer-credit">Developed by <strong>Md Mainul Islam</strong></p>
+    <a href="#" data-doc="privacy">Privacy Policy</a> ·
+    <a href="#" data-doc="help">Helps</a></p>
 </footer>
 
 <div id="modal-slot"></div>
@@ -816,7 +974,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-19-escalation-save';
+const FRONTEND_VERSION = '2026-12-19-help-browser-id';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -897,7 +1055,7 @@ let banInfo = null;            // enforcement data while the ban page is shown
 let banCountdownTimer = null;  // 1s ticker for the ban page countdown
 
 const $ = (id) => document.getElementById(id);
-const views = ['home', 'rules', 'terms', 'privacy', 'chat', 'saved', 'ban'];
+const views = ['home', 'rules', 'terms', 'privacy', 'help', 'chat', 'saved', 'ban'];
 let currentView = 'home';
 let prevView = 'home';
 function show(view) {
@@ -2582,6 +2740,89 @@ $('btn-appeal').onclick = async () => {
       'Could not reach the server (it may be waking up). Please try again in a minute.';
   } finally {
     $('btn-appeal').disabled = false;
+  }
+};
+
+// ---------- Help Center ----------
+// FAQ accordion (native <details>) plus the write-to-us form. The form
+// POSTs to the backend /help endpoint (the socket may not be needed);
+// submissions are stored server-side for admin review. The optional
+// email is used only to reply.
+let helpType = 'contact';
+function setHelpType(type) {
+  helpType = type;
+  document.querySelectorAll('[data-help-type]').forEach((b) => {
+    b.classList.toggle('selected', b.dataset.helpType === type);
+  });
+  $('help-category-row').classList.toggle('hidden', type !== 'report');
+}
+document.querySelectorAll('[data-help-type]').forEach((b) => {
+  b.onclick = () => setHelpType(b.dataset.helpType);
+});
+document.querySelectorAll('[data-help-chip]').forEach((b) => {
+  b.onclick = () => {
+    const target = b.dataset.helpChip;
+    if (target === 'faq') {
+      $('help-faq-title').scrollIntoView({ behavior: 'smooth' });
+    } else {
+      setHelpType(target);
+      $('help-write-title').scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+});
+$('help-description').addEventListener('input', (e) => {
+  $('help-count').textContent = String(e.target.value.length);
+});
+$('btn-help-send').onclick = async () => {
+  const status = $('help-status');
+  const description = $('help-description').value.trim();
+  const email = $('help-email').value.trim();
+  status.classList.remove('hidden', 'ok', 'err');
+  if (!description) {
+    status.classList.add('err');
+    status.textContent = 'Please describe what happened first.';
+    return;
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    status.classList.add('err');
+    status.textContent = 'That email address does not look right — check it or leave it empty.';
+    return;
+  }
+  $('btn-help-send').disabled = true;
+  try {
+    const httpBase = BACKEND_URL.replace(/^ws/, 'http');
+    const res = await fetch(httpBase + '/help', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        clientId: getClientId(),
+        type: helpType,
+        category: helpType === 'report' ? $('help-category').value : null,
+        when: $('help-when').value.trim(),
+        description,
+        email,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      status.classList.add('ok');
+      status.textContent = 'Thank you — your message was sent. Our team will look at it soon.';
+      $('help-description').value = '';
+      $('help-count').textContent = '0';
+      $('help-when').value = '';
+    } else if (res.status === 429) {
+      status.classList.add('err');
+      status.textContent = 'You have sent several messages already. Please try again later.';
+    } else {
+      status.classList.add('err');
+      status.textContent = 'Could not send your message. Please try again.';
+    }
+  } catch {
+    status.classList.add('err');
+    status.textContent =
+      'Could not reach the server (it may be waking up). Please try again in a minute.';
+  } finally {
+    $('btn-help-send').disabled = false;
   }
 };
 
