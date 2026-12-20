@@ -486,6 +486,7 @@
   footer .footer-safety{max-width:420px;margin:0 auto;}
   footer .nowrap{white-space:nowrap;}
   footer .footer-links{margin-top:2px;font-size:13px;}
+  footer .footer-about{margin-top:2px;font-size:13px;}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);
     color:var(--bg);padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;
     box-shadow:0 6px 20px rgba(0,0,0,.2);z-index:50;max-width:90vw;text-align:center;}
@@ -755,7 +756,9 @@
         icon on the home page. Clearing your browser data deletes them. Please
         do not share a saved chat in a way that harms the other person.</p>
       <h2>7. Editing and deleting messages</h2>
-      <p>You can edit your own messages, delete your own messages
+      <p>You can edit your own messages within <strong>5 minutes</strong>
+        of sending them (after that, the Edit option disappears), delete
+        your own messages
         <strong>for everyone</strong>, or delete any message <strong>for
         you</strong> only. An edited message shows an “Edited” label and the
         original wording is never shown to either user; a message deleted
@@ -874,6 +877,47 @@
     </div>
   </section>
 
+  <!-- ============ ABOUT US ============ -->
+  <section id="view-about" class="hidden">
+    <header class="top">
+      <button class="backbtn" data-back aria-label="Back">&#8249;</button>
+      <div class="pagetitle">About Us</div>
+    </header>
+    <div class="card doc">
+      <h2>What is Nawabian Strangers?</h2>
+      <p>Nawabian Strangers is a free, anonymous, text-only chat service.
+        It pairs you with one random stranger for a private conversation —
+        no accounts, no profiles, and no real names.</p>
+      <h2>Made for the Nawabian community</h2>
+      <p>The site was made for the Nawabian college community, so students
+        can meet and talk with fellow Nawabians without revealing who they
+        are. Choose <strong>Only Nawabian</strong> to be matched with
+        people who also chose the Nawabian pool, or
+        <strong>Worldwide</strong> to meet anyone, anywhere. The two pools
+        never mix, and choosing Only Nawabian is self-declared — we do not
+        verify anyone's identity, so always use the same care as with any
+        stranger.</p>
+      <h2>Anonymous by design</h2>
+      <p>Your browser generates a random anonymous ID, and we never ask for
+        your name, email, phone number or photo. Links, phone numbers and
+        email addresses cannot be sent in chat, so conversations stay
+        anonymous. If both people agree, they can stay in touch as
+        anonymous friends and chat again later.</p>
+      <h2>Safety and moderation</h2>
+      <p>Nawabian Strangers is for adults only (18+). Sexual or abusive
+        language is automatically flagged, warned about, and saved for
+        review, with suspensions and bans for repeat violations. You can
+        report or block anyone from the chat menu — even for a short time
+        after they leave — and our team reviews every report. Punishment
+        applies to the offender's browser only, never to everyone sharing
+        a connection.</p>
+      <h2>Contact us</h2>
+      <p>Questions, problems or suggestions? Write to us through the
+        <a href="#" data-doc="help">Help Center</a> (the Helps link on
+        the home page) and we will read it in the admin panel.</p>
+    </div>
+  </section>
+
   <!-- ============ HELP CENTER ============ -->
   <section id="view-help" class="hidden">
     <header class="top">
@@ -922,7 +966,7 @@
       <details class="faq-item"><summary>Why was my message not sent?<span class="plus">+</span></summary>
         <p class="faq-a">Messages containing a link, phone number or email address are blocked to keep everyone anonymous, and your bubble is marked “Not sent”. Blocked attempts do not count as violations. Rephrase without the contact detail and send again.</p></details>
       <details class="faq-item"><summary>Can I edit or delete a message?<span class="plus">+</span></summary>
-        <p class="faq-a">Yes. Tap a message to see its time, double-tap for a ❤️, or long-press it (on a computer, hover and tap the ⋯ button) for reactions, Reply, Copy, Edit and Delete. You can edit your own messages — the other person sees the new text with an “Edited” label, never the original. Delete lets you select one or more messages: “Delete for you” removes them only from your view on this browser, while “Delete for everyone” (your own messages only) removes them for both of you completely, with nothing left behind. One exception: if a chat is reported, the copy our team reviews includes deleted messages and pre-edit originals, and abusive language counts as a violation when it is sent or edited in, even if you delete it afterwards.</p></details>
+        <p class="faq-a">Yes. Tap a message to see its time, double-tap for a ❤️, or long-press it (on a computer, hover and tap the ⋯ button) for reactions, Reply, Copy, Edit and Delete. You can edit your own messages within 5 minutes of sending them (after that, the Edit option disappears) — the other person sees the new text with an “Edited” label, never the original. Delete lets you select one or more messages: “Delete for you” removes them only from your view on this browser, while “Delete for everyone” (your own messages only) removes them for both of you completely, with nothing left behind. One exception: if a chat is reported, the copy our team reviews includes deleted messages and pre-edit originals, and abusive language counts as a violation when it is sent or edited in, even if you delete it afterwards.</p></details>
       <details class="faq-item"><summary>Can I talk about religion or politics?<span class="plus">+</span></summary>
         <p class="faq-a">You can discuss any topic respectfully. Harassment, threats, bullying and hate of any kind are against the rules, whatever the topic. If a conversation makes you uncomfortable, tap Next or block the person.</p></details>
       <details class="faq-item"><summary>Why am I suspended or banned?<span class="plus">+</span></summary>
@@ -1108,6 +1152,7 @@
   <p class="footer-links"><a href="#" data-doc="terms">Terms</a> ·
     <a href="#" data-doc="privacy">Privacy Policy</a> ·
     <a href="#" data-doc="help">Helps</a></p>
+  <p class="footer-about"><a href="#" data-doc="about">About Us</a></p>
 </footer>
 
 <div id="modal-slot"></div>
@@ -1128,7 +1173,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-19-zzzzzzz-report-block';
+const FRONTEND_VERSION = '2026-12-20-about-us-edit-window';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -1250,7 +1295,7 @@ let banInfo = null;            // enforcement data while the ban page is shown
 let banCountdownTimer = null;  // 1s ticker for the ban page countdown
 
 const $ = (id) => document.getElementById(id);
-const views = ['home', 'rules', 'terms', 'privacy', 'help', 'chat', 'saved', 'ban'];
+const views = ['home', 'rules', 'terms', 'privacy', 'help', 'about', 'chat', 'saved', 'ban'];
 let currentView = 'home';
 let prevView = 'home';
 function show(view) {
@@ -2790,7 +2835,7 @@ function openMsgMenu(id) {
   const items = [];
   if (!rec.blocked) items.push({ label: 'Reply', icon: 'reply', fn: (mid) => startReply(mid) });
   items.push({ label: 'Copy', icon: 'copy', fn: () => copyMessageText(rec.text) });
-  if (rec.who === 'me' && !rec.blocked) {
+  if (canEditMessage(rec)) {
     items.push({ label: 'Edit', icon: 'edit', fn: (mid) => startEdit(mid) });
   }
   items.push({ label: 'Delete', icon: 'trash', danger: true, fn: (mid) => enterSelection(mid) });
@@ -2876,13 +2921,24 @@ $('messages').addEventListener('scroll', closeMsgMenu);
 window.addEventListener('resize', closeMsgMenu);
 
 // ---------- editing (own messages) ----------
+// Edit window (owner rule): a message can be edited only within
+// 5 minutes of sending. After that the Edit option does not appear
+// in the long-press menu at all, and the server enforces the same
+// limit from the original send time (edit_blocked, reason
+// "edit_window"), so a stale page cannot edit late either.
+const EDIT_WINDOW_MS = 5 * 60 * 1000;
+function canEditMessage(rec) {
+  if (!rec || rec.who !== 'me' || rec.blocked) return false;
+  const sentAt = rec.at ? Date.parse(rec.at) : NaN;
+  return !isNaN(sentAt) && Date.now() - sentAt <= EDIT_WINDOW_MS;
+}
 // The composer becomes the editor: prefilled, "Editing message" bar
 // with Cancel, send button saves. Any draft/reply in progress is
 // parked and restored afterwards, so editing never eats a half-typed
 // message. Saving is optimistic; edit_blocked reverts it (see handle).
 function startEdit(id) {
   const rec = msgStore[id];
-  if (!rec || rec.who !== 'me' || rec.blocked || !inChat || selecting) return;
+  if (!rec || !canEditMessage(rec) || !inChat || selecting) return;
   const box = $('composer');
   if (!editTarget) {
     draftStash = { value: box.value, reply: replyTarget };
@@ -2921,6 +2977,10 @@ function saveEdit(text) {
   const rec = msgStore[id];
   cancelEditMode(true); // back to the parked draft, whatever happens
   if (!rec || rec.blocked || text === rec.text) return; // unchanged: no-op
+  if (!canEditMessage(rec)) { // window closed while composing
+    toast('Messages can only be edited within 5 minutes of sending.');
+    return;
+  }
   // Remember the pre-edit state for an edit_blocked revert; keep the
   // earliest one if a previous edit is still unconfirmed.
   if (!rec.pendingEdit) rec.pendingEdit = { text: rec.text, edited: !!rec.edited };
