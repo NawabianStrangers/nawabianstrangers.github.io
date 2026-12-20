@@ -885,38 +885,98 @@
     </header>
     <div class="card doc">
       <h2>What is Nawabian Strangers?</h2>
-      <p>Nawabian Strangers is a free, anonymous, text-only chat service.
-        It pairs you with one random stranger for a private conversation —
-        no accounts, no profiles, and no real names.</p>
-      <h2>Made for the Nawabian community</h2>
-      <p>The site was made for the Nawabian college community —
-        students of Nawab Siraj-Ud-Dowla Government College, Natore,
-        who call themselves Nawabians — so students
-        can meet and talk with fellow Nawabians without revealing who they
-        are. Choose <strong>Only Nawabian</strong> to be matched with
-        people who also chose the Nawabian pool, or
-        <strong>Worldwide</strong> to meet anyone, anywhere. The two pools
-        never mix, and choosing Only Nawabian is self-declared — we do not
-        verify anyone's identity, so always use the same care as with any
-        stranger.</p>
+      <p>Nawabian Strangers is a free, anonymous, text-only chat
+        service. It pairs you with one random stranger for a private,
+        one-to-one conversation — no accounts, no profiles, and no real
+        names. When the conversation is over, you can move on to someone
+        new or simply leave; nothing about you stays behind.</p>
+      <p>It is a place for conversation, not dating or promotion.
+        Sexual content is against the rules, and sharing contact details
+        is blocked, so chats stay anonymous from start to finish.</p>
+
+      <h2>Why &ldquo;Nawabian&rdquo;?</h2>
+      <p>The site was created for the students of
+        <strong>Nawab Siraj-Ud-Dowla Government College, Natore</strong>,
+        who proudly call themselves <strong>Nawabians</strong>. The idea
+        is simple: fellow Nawabians should be able to meet and talk
+        freely, without revealing who they are or worrying about being
+        recognised.</p>
+
+      <h2>How it works</h2>
+      <p>Tap <strong>Start chatting</strong>, agree to the rules, and
+        choose a pool:</p>
+      <ul>
+        <li><strong>Only Nawabian</strong> — matched only with people who
+          also chose the Nawabian community pool.</li>
+        <li><strong>Worldwide</strong> — matched with anyone, anywhere in
+          the world.</li>
+      </ul>
+      <p>The two pools never mix. Choosing Only Nawabian is
+        self-declared: we do not verify who is really a Nawabian, so use
+        the same care as with any stranger. During a chat you can react
+        to messages, reply to a specific message, edit or delete your
+        own messages, and tap <strong>Next</strong> at any time to leave
+        and meet someone new.</p>
+
       <h2>Anonymous by design</h2>
-      <p>Your browser generates a random anonymous ID, and we never ask for
-        your name, email, phone number or photo. Links, phone numbers and
-        email addresses cannot be sent in chat, so conversations stay
-        anonymous. If both people agree, they can stay in touch as
-        anonymous friends and chat again later.</p>
+      <ul>
+        <li><strong>No account.</strong> We never ask for your name,
+          email, phone number or photo. Your browser keeps a random
+          anonymous ID so features like friends, blocks and suspensions
+          can work.</li>
+        <li><strong>Chats are not kept.</strong> Conversations are
+          deleted when they end. A chat is held in server memory for up
+          to 30 minutes only so you can still report or block the other
+          person after they leave.</li>
+        <li><strong>Saving is yours alone.</strong> If you save a chat,
+          the copy stays only in your own browser, on your own device —
+          it is never uploaded to our server.</li>
+        <li><strong>Contact details are blocked.</strong> Links, phone
+          numbers and email addresses cannot be sent in chat, so nobody
+          can pull the conversation off the site or identify you.</li>
+      </ul>
+
       <h2>Safety and moderation</h2>
-      <p>Nawabian Strangers is for adults only (18+). Sexual or abusive
-        language is automatically flagged, warned about, and saved for
-        review, with suspensions and bans for repeat violations. You can
-        report or block anyone from the chat menu — even for a short time
-        after they leave — and our team reviews every report. Punishment
-        applies to the offender's browser only, never to everyone sharing
-        a connection.</p>
+      <p>Nawabian Strangers is for adults only (<strong>18+</strong>).
+        Keeping the community clean is built into the site, not left to
+        chance:</p>
+      <ul>
+        <li><strong>Automatic flagging.</strong> Sexual or abusive
+          language is flagged, the sender is warned, and the message is
+          saved for review.</li>
+        <li><strong>Escalating punishment.</strong> Repeat violations
+          lead first to a short suspension, then a longer one, and
+          finally to a permanent ban. Suspensions cannot be appealed;
+          a permanent ban can.</li>
+        <li><strong>Report and block.</strong> You can report or block
+          anyone from the chat menu — even after they have left the
+          chat. Reporting never ends your chat and the other person is
+          not told. Blocking means you will never be matched with that
+          person again.</li>
+        <li><strong>Human review.</strong> A report never bans anyone by
+          itself. Every report goes to our team, who read the
+          conversation — including messages that were deleted and the
+          original wording of edited ones — before deciding.</li>
+        <li><strong>Fair punishment.</strong> Suspensions and bans apply
+          to the offender's browser only, never to everyone sharing the
+          same Wi-Fi or connection.</li>
+      </ul>
+      <p>If you ever feel low or unsafe, free and confidential support
+        is listed on the home page: Kaan Pete Roi, 09612-119911, and
+        emergency 999.</p>
+
+      <h2>Staying in touch</h2>
+      <p>Sometimes a stranger turns out to be someone worth talking to
+        again. If a conversation goes well and <strong>both</strong>
+        people agree, you can stay in touch as anonymous friends under a
+        nickname you choose, see when each other is online, and chat
+        again later — still without revealing who you are. Either side
+        can remove the friendship at any time.</p>
+
       <h2>Contact us</h2>
       <p>Questions, problems or suggestions? Write to us through the
         <a href="#" data-doc="help">Help Center</a> (the Helps link on
-        the home page) and we will read it in the admin panel.</p>
+        the home page). Every message is read in the admin panel.</p>
     </div>
   </section>
 
@@ -1175,7 +1235,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-20-about-college-name';
+const FRONTEND_VERSION = '2026-12-20-about-us-rewrite';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
