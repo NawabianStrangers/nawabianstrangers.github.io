@@ -597,12 +597,8 @@ if (localStorage.getItem('ns_theme') === 'dark') {
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="backbtn" href="/" aria-label="Back to home">&#8249;</a>
+    <a class="backbtn" href="/" aria-label="Back">&#8249;</a>
     <div class="pagetitle">Terms of Use</div>
-    <button class="theme-toggle" id="btn-theme" type="button" aria-label="Toggle day / night mode">
-      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-    </button>
   </header>
 
     <div class="card doc">
@@ -709,16 +705,23 @@ if (localStorage.getItem('ns_theme') === 'dark') {
 </footer>
 <script>
 'use strict';
-// Respect the day/night choice saved on the home page (ns_theme).
+// Follow the day/night choice saved on the home page (ns_theme);
+// doc pages have no theme toggle of their own.
 if (localStorage.getItem('ns_theme') === 'dark') {
   document.documentElement.setAttribute('data-theme', 'dark');
 }
-document.getElementById('btn-theme').onclick = () => {
-  const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
-  if (dark) document.documentElement.setAttribute('data-theme', 'dark');
-  else document.documentElement.removeAttribute('data-theme');
-  localStorage.setItem('ns_theme', dark ? 'dark' : 'light');
-};
+// Back returns to where the user came from (e.g. the Before-you-start
+// view), not always home. Direct visits (no same-site referrer) fall
+// back to the href="/" home link. Doc-to-doc chains work the same way.
+document.querySelector('.backbtn').addEventListener('click', (e) => {
+  let sameSite = false;
+  try { sameSite = !!document.referrer
+    && new URL(document.referrer).origin === location.origin; } catch {}
+  if (sameSite && history.length > 1) {
+    e.preventDefault();
+    history.back();
+  }
+});
 </script>
 
 </body>

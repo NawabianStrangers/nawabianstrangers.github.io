@@ -681,8 +681,8 @@
       <label class="agree">
         <input type="checkbox" id="agree-check">
         <span>I am <strong>18 or older</strong> and I agree to the rules, the
-          <a href="/terms" target="_blank" rel="noopener">Terms</a> and the
-          <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+          <a href="/terms">Terms</a> and the
+          <a href="/privacy">Privacy Policy</a>.</span>
       </label>
     </div>
 
@@ -858,7 +858,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-20-separate-pages';
+const FRONTEND_VERSION = '2026-12-20-separate-pages-back-nav';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -3718,11 +3718,53 @@ $('btn-theme').onclick = () => {
   setTheme(isDarkTheme() ? 'light' : 'dark');
 };
 
+
+// ---------- return state across doc pages ----------
+// Terms/Privacy/Helps/About are separate pages. Going to one and
+// pressing back must return to exactly where the user was (e.g. the
+// Before-you-start view with pool + 18+ checkbox as they left them),
+// not home. Save that state in sessionStorage when a doc link is
+// tapped; on a back/forward return, restore it.
+const RETURN_STATE_KEY = 'ns_return_state';
+function saveReturnState() {
+  try {
+    sessionStorage.setItem(RETURN_STATE_KEY, JSON.stringify({
+      view: currentView,
+      pool,
+      agree: $('agree-check').checked,
+      scrollY: window.scrollY,
+      at: Date.now(),
+    }));
+  } catch {}
+}
+document.querySelectorAll(
+  'a[href="/terms"], a[href="/privacy"], a[href="/helps"], a[href="/about"]'
+).forEach((a) => a.addEventListener('click', saveReturnState));
+function restoreReturnState() {
+  let st = null;
+  try { st = JSON.parse(sessionStorage.getItem(RETURN_STATE_KEY) || 'null'); } catch {}
+  if (!st) return false;
+  const nav = performance.getEntriesByType
+    ? performance.getEntriesByType('navigation')[0] : null;
+  const isBack = nav && nav.type === 'back_forward';
+  // Only a genuine back/forward return restores; a fresh visit clears
+  // any stale state and lands on home as usual.
+  try { sessionStorage.removeItem(RETURN_STATE_KEY); } catch {}
+  if (!isBack || Date.now() - (st.at || 0) > 30 * 60 * 1000) return false;
+  if (st.view !== 'rules' && st.view !== 'home') return false;
+  if (st.pool === 'nawabian' || st.pool === 'worldwide') selectPool(st.pool);
+  $('agree-check').checked = !!st.agree;
+  $('btn-start-chatting').disabled = !st.agree;
+  show(st.view);
+  if (typeof st.scrollY === 'number') window.scrollTo(0, st.scrollY);
+  return true;
+}
+
 // ---------- boot ----------
 renderFriends();
 updateComposer();
 connect();
-show('home');
+if (!restoreReturnState()) show('home');
 </script>
 </body>
 </html>
