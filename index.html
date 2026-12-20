@@ -16,6 +16,11 @@
 <meta name="google-site-verification" content="-UDbk8ljpwnX2jNV5IKoJtEImoG3wOzKiIFLLNoyUbY" />
 <link rel="canonical" href="https://nawabianstrangers.github.io/">
 <meta name="theme-color" content="#0e7a5f">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nawabian">
 <meta property="og:title" content="Nawabian Strangers — Chat with a random stranger">
 <meta property="og:description" content="Anonymous text chat with a random stranger — Only Nawabian college community or Worldwide. No signup, no profiles, chats deleted when they end. 18+ only.">
 <meta property="og:type" content="website">
@@ -25,7 +30,7 @@
 <meta name="twitter:title" content="Nawabian Strangers — Chat with a random stranger">
 <meta name="twitter:description" content="Anonymous text chat with a random stranger — Only Nawabian college community or Worldwide. No signup, no profiles, chats deleted when they end. 18+ only.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='24' cy='32' r='18' fill='%230fa47a'/%3E%3Ccircle cx='42' cy='32' r='18' fill='%23f4536a' fill-opacity='0.9'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1512'/%3E%3Ccircle cx='24' cy='32' r='15' fill='%230fa47a'/%3E%3Ccircle cx='42' cy='32' r='15' fill='%23f4536a' fill-opacity='0.9'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon.svg">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Nawabian Strangers","url":"https://nawabianstrangers.github.io/","description":"Anonymous text chat with a random stranger — Only Nawabian college community or Worldwide. No signup, no profiles, chats deleted when they end. 18+ only."}
 </script>
@@ -651,6 +656,7 @@
       <div style="height:16px"></div>
       <button class="btn" id="btn-start">Start chatting</button>
       <p class="note center" style="margin-top:12px">18+ only. Text chat only — no photos, no calls.</p>
+      <button class="btn small secondary hidden" id="btn-install" type="button" style="display:block;margin:12px auto 0">Install app</button>
     </div>
 
     <div class="card" id="friends-card">
@@ -904,7 +910,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-20-turnstile-widget-normal';
+const FRONTEND_VERSION = '2026-12-20-pwa';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -4142,6 +4148,34 @@ updateComposer();
 fetchSiteSettings();
 connect();
 if (!restoreReturnState()) show('home');
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const btn = document.getElementById('btn-install');
+  if (btn) btn.classList.remove('hidden');
+});
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = document.getElementById('btn-install');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try { await deferredInstallPrompt.userChoice; } catch (err) {}
+    deferredInstallPrompt = null;
+    btn.classList.add('hidden');
+  });
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  const btn = document.getElementById('btn-install');
+  if (btn) btn.classList.add('hidden');
+});
 </script>
 </body>
 </html>

@@ -1,0 +1,26 @@
+{
+  "name": "Nawabian Strangers",
+  "short_name": "Nawabian",
+  "description": "Anonymous text chat with a random stranger. 18+ only.",
+  "id": ".",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0e7a5f",
+  "background_color": "#0b1512",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
