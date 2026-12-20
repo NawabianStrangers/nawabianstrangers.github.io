@@ -320,12 +320,17 @@
   .msg.selected .select-check svg{opacity:1;}
   #messages.selecting .msg .reply-btn,
   #messages.selecting .msg .menu-btn{display:none !important;}
-  /* Long-press / hover-⋯ message actions, in two separate floating
-     pieces (owner's design): the reaction pill floats ABOVE the
-     bubble like the original reaction bar, and the action menu sits
-     BELOW it — never one big card, and no time header (the time is
-     single-tap only). The wrapper covers the screen but lets taps
-     through, so an outside tap still closes both pieces. */
+  /* Long-press / hover-⋯ message actions, Messenger-style (owner's
+     design): the reaction pill floats directly ABOVE the bubble —
+     never below it and never detached from it — and the actions
+     live in a fixed bar at the very bottom of the screen (icon +
+     label), replacing the composer area while open. Because the
+     bar is fixed, a bottom-most message has no flip/gap problem:
+     the pill stays glued above its bubble and the bar stays put.
+     No time header (the time is single-tap only). The wrapper
+     covers the screen but lets taps through, so an outside tap
+     still closes both pieces. Reversible: this block plus
+     openMsgMenu/closeMsgMenu is the whole change. */
   .msg-menu-wrap{position:fixed;inset:0;z-index:57;pointer-events:none;}
   .msg-reaction-pill{position:absolute;display:flex;gap:2px;align-items:center;
     background:var(--card);border:1px solid var(--line);border-radius:999px;
@@ -338,24 +343,33 @@
   .msg-reaction-pill button:hover{transform:scale(1.18);}
   .msg-reaction-pill button:active{transform:scale(1.3);}
   .msg-reaction-pill button.mine{background:var(--green-soft);}
-  .msg-menu{position:absolute;width:232px;max-width:calc(100vw - 16px);background:var(--card);
-    border:1px solid var(--line);border-radius:18px;
-    box-shadow:0 14px 36px rgba(10,40,30,.24);padding:8px;
-    pointer-events:auto;animation:msg-menu-pop .16s ease-out;}
+  .msg-action-bar{position:absolute;left:0;right:0;bottom:0;margin:0 auto;
+    max-width:560px;display:flex;background:var(--card);
+    border-top:1px solid var(--line);
+    box-shadow:0 -10px 28px rgba(10,40,30,.18);
+    padding:8px 8px calc(10px + env(safe-area-inset-bottom, 0px));
+    pointer-events:auto;animation:msg-bar-slide .18s ease-out;}
+  @keyframes msg-bar-slide{
+    from{opacity:0;transform:translateY(100%);}
+    to{opacity:1;transform:translateY(0);}
+  }
   @keyframes msg-menu-pop{
     from{opacity:0;transform:scale(.92) translateY(4px);}
     to{opacity:1;transform:scale(1) translateY(0);}
   }
   @media (prefers-reduced-motion: reduce){
-    .msg-reaction-pill,.msg-menu{animation:none;}
+    .msg-reaction-pill,.msg-action-bar{animation:none;}
   }
-  .msg-menu .msg-menu-item{display:flex;align-items:center;gap:13px;width:100%;
-    border:none;background:none;cursor:pointer;text-align:left;color:var(--ink);
-    font-size:15.5px;font-weight:600;padding:11px 12px;border-radius:12px;
-    font-family:inherit;}
-  .msg-menu .msg-menu-item:hover{background:var(--green-soft);}
-  .msg-menu .msg-menu-item.danger{color:var(--danger);}
-  .msg-menu .msg-menu-item svg{width:20px;height:20px;flex:0 0 auto;display:block;}
+  .msg-action-bar .msg-menu-item{flex:1 1 0;display:flex;flex-direction:column;
+    align-items:center;gap:4px;border:none;background:none;cursor:pointer;
+    color:var(--ink);font-size:13px;font-weight:600;padding:8px 4px;
+    border-radius:14px;font-family:inherit;}
+  .msg-action-bar .msg-menu-item:hover{background:var(--green-soft);}
+  .msg-action-bar .msg-menu-item svg{width:23px;height:23px;display:block;
+    color:var(--green);}
+  .msg-action-bar .msg-menu-item.danger{color:var(--danger);}
+  .msg-action-bar .msg-menu-item.danger svg{color:var(--danger);}
+  .msg.menu-open{outline:2.5px solid var(--green);outline-offset:2px;}
   /* Selection bar replacing the composer while choosing messages to
      delete: count + Delete for you / Delete for everyone on ONE line
      (no Cancel button — the phone back button or unmarking every
@@ -880,7 +894,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-20-admin-controls';
+const FRONTEND_VERSION = '2026-12-20-msg-bottom-bar';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -977,6 +991,8 @@ const REACTION_EMOJIS = ['❤️', '😆', '😮', '😢', '😡', '👍']; // l
 let msgStore = {};             // messageId -> {text, who, el, mine, theirs} for reactions/replies
 let replyTarget = null;        // {id, text, who} being replied to, or null
 let menuFor = null;            // messageId the open long-press menu belongs to
+let menuHistoryPushed = false; // a history entry backs the open menu (phone back closes it)
+let menuOpenedAt = 0;          // ignore scroll/resize closes right after opening (keyboard dismiss)
 let selecting = false;         // multi-select (delete) mode is active
 let selectionHistoryPushed = false; // a history entry backs selection mode (phone back exits it)
 let selectedIds = new Set();   // messageIds selected in delete mode
@@ -2571,26 +2587,39 @@ function clearReply() {
 $('reply-cancel').onclick = () => { clearReply(); $('composer').focus(); };
 
 // ---------- message menu (long-press / hover ⋯ / right-click) ----------
-// Two separate floating pieces (owner's design, not one big card):
-// the reaction pill (six emojis) floats ABOVE the bubble like the
-// original reaction bar, and the action menu sits BELOW the bubble.
-// No time header anywhere — the time is single-tap only. Own
-// message: Reply, Copy, Edit, Delete; partner's: Reply, Copy,
-// Delete; blocked (not-sent): Copy, Delete only, and no reaction
-// pill — it was never delivered, so there is nothing to react to,
-// reply to or edit. Near the screen edges the pieces flip (pill
-// below the bubble when there is no room above; menu above when
-// there is no room below) and always clamp inside the viewport.
+// Messenger-style (owner's design): the reaction pill (six emojis)
+// floats directly ABOVE the bubble — never below it, never detached
+// from it — and the actions sit in a fixed bar at the very bottom
+// of the screen (icon + label), replacing the composer area while
+// open. The fixed bar means bottom-most messages need no flip: the
+// pill stays glued above its bubble, the bar stays put. No time
+// header anywhere — the time is single-tap only. Own message:
+// Reply, Copy, Edit (within 5 minutes), Delete; partner's: Reply,
+// Copy, Delete; blocked (not-sent): Copy, Delete only, and no
+// reaction pill — it was never delivered, so there is nothing to
+// react to, reply to or edit. Only a bubble at the very top of the
+// screen flips the pill below itself (nowhere else to put it).
+// Closes on outside tap, Escape, scroll, or the phone back button
+// (a pushed history entry, like selection mode).
 const MENU_ICONS = {
   reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>',
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
   edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>',
 };
-function closeMsgMenu() {
+function closeMsgMenu(fromPopState) {
   const menu = $('msg-menu');
   if (menu) menu.remove();
+  document.querySelectorAll('#messages .msg.menu-open')
+    .forEach((el) => el.classList.remove('menu-open'));
   menuFor = null;
+  if (menuHistoryPushed) {
+    menuHistoryPushed = false;
+    // Leaving any way other than the back button itself must also
+    // consume the pushed entry, or the next back press would appear
+    // to do nothing (same pattern as selection mode).
+    if (!fromPopState) { try { history.back(); } catch { /* noop */ } }
+  }
 }
 function openMsgMenu(id) {
   const rec = msgStore[id];
@@ -2598,6 +2627,17 @@ function openMsgMenu(id) {
   if (menuFor === id) { closeMsgMenu(); return; } // ⋯ toggles it shut
   closeMsgMenu();
   menuFor = id;
+  menuOpenedAt = Date.now();
+  // Phone back button closes the menu (one pushed entry per open).
+  try {
+    history.pushState({ nsMsgMenu: true }, '');
+    menuHistoryPushed = true;
+  } catch { /* history unavailable: outside tap/Escape still close */ }
+  // Dismiss the keyboard so the fixed bottom bar is not hidden
+  // behind it (Messenger does the same); placement below runs in
+  // the next frame, after the layout settles.
+  if (document.activeElement === $('composer')) $('composer').blur();
+  if (rec.el) rec.el.classList.add('menu-open');
   const wrap = document.createElement('div');
   wrap.className = 'msg-menu-wrap';
   wrap.id = 'msg-menu';
@@ -2629,7 +2669,7 @@ function openMsgMenu(id) {
     wrap.appendChild(pill);
   }
   const menu = document.createElement('div');
-  menu.className = 'msg-menu';
+  menu.className = 'msg-action-bar';
   menu.setAttribute('role', 'menu');
   const items = [];
   if (!rec.blocked) items.push({ label: 'Reply', icon: 'reply', fn: (mid) => startReply(mid) });
@@ -2637,58 +2677,53 @@ function openMsgMenu(id) {
   if (canEditMessage(rec)) {
     items.push({ label: 'Edit', icon: 'edit', fn: (mid) => startEdit(mid) });
   }
-  items.push({ label: 'Delete', icon: 'trash', danger: true, fn: (mid) => enterSelection(mid) });
+  items.push({ label: 'Delete', icon: 'trash', danger: true, transferHistory: true, fn: (mid) => enterSelection(mid) });
   items.forEach((item) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'msg-menu-item' + (item.danger ? ' danger' : '');
     btn.setAttribute('role', 'menuitem');
     btn.innerHTML = MENU_ICONS[item.icon];
-    btn.appendChild(document.createTextNode(item.label));
+    const label = document.createElement('span');
+    label.textContent = item.label;
+    btn.appendChild(label);
     // menuFor at click time (id-remap safe), captured before closing.
-    btn.onclick = () => { const targetId = menuFor || id; closeMsgMenu(); item.fn(targetId); };
+    btn.onclick = () => {
+      const targetId = menuFor || id;
+      // Delete hands its history entry to selection mode, so one
+      // back press exits selection instead of doing nothing.
+      if (item.transferHistory && menuHistoryPushed) {
+        menuHistoryPushed = false;
+        selectionHistoryPushed = true;
+      }
+      closeMsgMenu();
+      item.fn(targetId);
+    };
     menu.appendChild(btn);
   });
   wrap.appendChild(menu);
   document.body.appendChild(wrap);
-  // Place the pieces around the bubble without covering it: pill
-  // above, menu below, each aligned to the bubble's side and
-  // clamped to the screen edges. Flip when a side has no room:
-  // no room above -> pill below the bubble, menu under the pill;
-  // no room below -> menu above the bubble, pill above the menu.
-  const r = rec.el.getBoundingClientRect();
-  const gap = 8;
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const clampX = (w) => {
-    const left = rec.who === 'me' ? r.right - w : r.left;
-    return Math.max(8, Math.min(left, vw - w - 8));
-  };
-  const clampY = (top, h) => Math.max(8, Math.min(top, vh - h - 8));
-  const pillW = pill ? pill.offsetWidth : 0;
-  const pillH = pill ? pill.offsetHeight : 0;
-  const menuW = menu.offsetWidth;
-  const menuH = menu.offsetHeight;
-  const spaceAbove = r.top - gap - 8;
-  const spaceBelow = vh - r.bottom - gap - 8;
-  let pillTop = null;
-  let menuTop;
-  if (pill && spaceAbove < pillH && spaceBelow >= pillH + gap + menuH) {
-    pillTop = r.bottom + gap; // flipped: pill under the bubble…
-    menuTop = pillTop + pillH + gap; // …menu under the pill
-  } else if (spaceBelow < menuH && spaceAbove >= (pill ? pillH + gap : 0) + menuH) {
-    menuTop = r.top - gap - menuH; // flipped: menu over the bubble…
-    if (pill) pillTop = menuTop - gap - pillH; // …pill over the menu
-  } else {
-    if (pill) pillTop = clampY(r.top - gap - pillH, pillH);
-    menuTop = clampY(r.bottom + gap, menuH);
-  }
+  // Place the pill directly above the bubble, aligned to its side
+  // and clamped to the screen edges. The action bar is fixed at
+  // the bottom, so it never needs placement. Only a bubble at the
+  // very top flips the pill below itself. Next frame, so the
+  // keyboard-dismiss layout shift has settled first.
   if (pill) {
-    pill.style.left = clampX(pillW) + 'px';
-    pill.style.top = pillTop + 'px';
+    requestAnimationFrame(() => {
+      if (menuFor !== id || !wrap.isConnected || !rec.el) return;
+      const r = rec.el.getBoundingClientRect();
+      const gap = 8;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const pillW = pill.offsetWidth;
+      const pillH = pill.offsetHeight;
+      const left = rec.who === 'me' ? r.right - pillW : r.left;
+      pill.style.left = Math.max(8, Math.min(left, vw - pillW - 8)) + 'px';
+      const above = r.top - gap - pillH;
+      const top = above >= 8 ? above : r.bottom + gap; // very top: below
+      pill.style.top = Math.max(8, Math.min(top, vh - pillH - 8)) + 'px';
+    });
   }
-  menu.style.left = clampX(menuW) + 'px';
-  menu.style.top = menuTop + 'px';
 }
 function copyMessageText(text) {
   const done = () => toast('Copied.');
@@ -2710,14 +2745,25 @@ function fallbackCopy(text, done) {
 // Outside tap / scroll / resize closes the menu (Escape is handled
 // with the chat menu's keydown listener). Tapping a bubble counts as
 // outside; the hover ⋯ button is exempt so it can toggle it shut.
+// Scroll/resize in the first moments after opening are ignored:
+// dismissing the keyboard shifts the layout and must not instantly
+// close the menu it just revealed the bottom bar for.
 document.addEventListener('pointerdown', (e) => {
   if (!menuFor) return;
   if (e.target.closest && (e.target.closest('#msg-menu')
       || e.target.closest('.menu-btn'))) return;
   closeMsgMenu();
 });
-$('messages').addEventListener('scroll', closeMsgMenu);
-window.addEventListener('resize', closeMsgMenu);
+function closeMsgMenuOnScrollOrResize() {
+  if (Date.now() - menuOpenedAt < 400) return;
+  closeMsgMenu();
+}
+$('messages').addEventListener('scroll', closeMsgMenuOnScrollOrResize);
+window.addEventListener('resize', closeMsgMenuOnScrollOrResize);
+// Phone back button while the menu is open: close it, stay in chat.
+window.addEventListener('popstate', () => {
+  if (menuFor) closeMsgMenu(true);
+});
 
 // ---------- editing (own messages) ----------
 // Edit window (owner rule): a message can be edited only within
