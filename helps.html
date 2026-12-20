@@ -725,6 +725,44 @@ function getClientId() {
   }
   return id;
 }
+// FAQs are admin-managed (Site controls in the admin panel): fetch the
+// live list from the backend and render it in order. The built-in
+// list in the HTML above is the fallback — if the API is unreachable
+// (server waking up, offline), it simply stays as rendered.
+(function loadFaqs() {
+  fetch('https://nawabian-strangers-server.onrender.com/api/faqs')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (!data || !Array.isArray(data.faqs)) return;
+      const box = $('help-faq');
+      box.innerHTML = '';
+      if (!data.faqs.length) {
+        const p = document.createElement('p');
+        p.className = 'note';
+        p.textContent = 'No common questions right now — write to us below.';
+        box.appendChild(p);
+        return;
+      }
+      for (const faq of data.faqs) {
+        const details = document.createElement('details');
+        details.className = 'faq-item';
+        const summary = document.createElement('summary');
+        summary.textContent = faq.q;
+        const plus = document.createElement('span');
+        plus.className = 'plus';
+        plus.textContent = '+';
+        summary.appendChild(plus);
+        const answer = document.createElement('p');
+        answer.className = 'faq-a';
+        answer.textContent = faq.a;
+        details.appendChild(summary);
+        details.appendChild(answer);
+        box.appendChild(details);
+      }
+    })
+    .catch(() => { /* built-in FAQ list stays */ });
+})();
+
 document.querySelectorAll('[data-help-chip]').forEach((b) => {
   b.onclick = () => {
     const target = b.dataset.helpChip === 'faq' ? 'help-faq-title' : 'help-write-title';

@@ -150,6 +150,13 @@
     font-size:15px;font-weight:700;cursor:pointer;text-align:center;color:var(--ink);}
   .pool-opt .sub{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:3px;}
   .pool-opt.selected{border-color:var(--green);background:var(--green-soft);color:var(--green-dark);}
+  .pool-opt:disabled{opacity:.45;cursor:not-allowed;}
+  .announcement-banner{background:var(--green-soft);border:1.5px solid var(--green);
+    color:var(--green-dark);border-radius:14px;padding:13px 16px;font-size:15px;
+    font-weight:700;line-height:1.5;margin-bottom:14px;white-space:pre-wrap;word-break:break-word;}
+  .maintenance-wrap{text-align:center;padding:48px 10px;}
+  .maintenance-wrap h1{font-size:26px;margin:14px 0 10px;letter-spacing:-.02em;}
+  .maintenance-wrap p{color:var(--muted);font-size:15.5px;line-height:1.6;max-width:420px;margin:0 auto;white-space:pre-wrap;}
 
   .agree{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;line-height:1.5;cursor:pointer;}
   .agree input{width:20px;height:20px;margin-top:1px;accent-color:var(--green);flex:0 0 auto;}
@@ -610,6 +617,8 @@
       </button>
     </header>
 
+    <div class="announcement-banner hidden" id="announcement-banner" role="status"></div>
+
     <div class="card">
       <h1 class="hero">Chat with a random stranger.</h1>
       <p class="lead">No signup, no profiles, no history. You are matched with one
@@ -660,9 +669,10 @@
     <p class="note">Chats are deleted when they end. The only exceptions are a chat
       you report and messages with sexual or abusive language, which are flagged
       and saved so we can review them and act on them. Sexual or abusive language
-      escalates automatically: 3 violations suspend you for 1 hour, another 3
-      suspend you for 12 hours, and one more violation after that permanently
-      bans you. Suspensions cannot be appealed; permanent bans can. A chat you
+      escalates automatically: <span id="punishment-summary">3 violations suspend
+      you for 1 hour, another 3 suspend you for 12 hours, and one more violation
+      after that permanently bans you</span>. Suspensions cannot be appealed;
+      permanent bans can. A chat you
       save from the ⋮ menu stays only in your own browser. Editing a message
       or deleting it for everyone hides it from both users completely, but
       not from a reported or flagged copy saved for review — see the Terms.</p>
@@ -671,10 +681,11 @@
       <div class="pool-label">Who do you want to meet?</div>
       <div class="pool-row">
         <button class="pool-opt selected" id="pool-nawabian" type="button">Only Nawabian
-          <span class="sub">Nawabian community</span></button>
+          <span class="sub" id="pool-nawabian-sub">Nawabian community</span></button>
         <button class="pool-opt" id="pool-worldwide" type="button">Worldwide
-          <span class="sub">Anyone, anywhere</span></button>
+          <span class="sub" id="pool-worldwide-sub">Anyone, anywhere</span></button>
       </div>
+      <p class="note hidden" id="pools-note" style="margin:10px 0 0"></p>
     </div>
 
     <div class="card">
@@ -754,6 +765,17 @@
         <textarea id="composer" rows="1" maxlength="1000" placeholder="Type a message"></textarea>
         <button class="sendbtn" id="btn-send" aria-label="Send"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.85 12 3.4 3.6l-.01 6.53L17 12 3.39 13.87z"/></svg></button>
       </div>
+    </div>
+  </section>
+
+  <!-- ============ MAINTENANCE ============ -->
+  <section id="view-maintenance" class="hidden">
+    <div class="maintenance-wrap">
+      <div class="ban-circles" aria-hidden="true">
+        <span class="circle green"></span><span class="dash"></span><span class="circle red"></span>
+      </div>
+      <h1>We'll be back soon</h1>
+      <p id="maintenance-message">Nawabian Strangers is down for maintenance right now. Please try again a little later.</p>
     </div>
   </section>
 
@@ -858,7 +880,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-20-separate-pages-back-nav';
+const FRONTEND_VERSION = '2026-12-20-admin-controls';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -948,7 +970,8 @@ let myMsgCount = 0;            // messages I sent in the current chat
 let themMsgCount = 0;          // messages the stranger sent in the current chat
 let stayCardShown = false;     // stay-in-touch card already shown in this chat
 let stayCardDismissed = false; // user tapped "No thanks" in this chat
-const STAY_CARD_MIN_EACH = 15; // show the card only once EACH side has sent at least this many messages
+let STAY_CARD_MIN_EACH = 15; // admin-set (Site controls); card shows once EACH side sent this many
+let siteSettings = null;     // admin site controls, pushed by the server
 let replayingHistory = false;  // suppress the stay card while replaying resumed history
 const REACTION_EMOJIS = ['❤️', '😆', '😮', '😢', '😡', '👍']; // long-press reaction pill (no "+" button)
 let msgStore = {};             // messageId -> {text, who, el, mine, theirs} for reactions/replies
@@ -980,7 +1003,7 @@ let banInfo = null;            // enforcement data while the ban page is shown
 let banCountdownTimer = null;  // 1s ticker for the ban page countdown
 
 const $ = (id) => document.getElementById(id);
-const views = ['home', 'rules', 'chat', 'saved', 'ban'];
+const views = ['home', 'rules', 'chat', 'saved', 'ban', 'maintenance'];
 let currentView = 'home';
 let prevView = 'home';
 function show(view) {
@@ -1028,6 +1051,77 @@ function toast(text, durationMs) {
   el.textContent = text;
   $('toast-slot').appendChild(el);
   setTimeout(() => el.remove(), durationMs || 3600);
+}
+
+// Admin site controls (announcement banner, maintenance mode, pool
+// on/off, punishment summary, stay threshold): fetched once over HTTP
+// so the home page is correct before the socket connects, then pushed
+// live by the server in welcome + site_settings broadcasts.
+function applySiteSettings(settings) {
+  if (!settings || typeof settings !== 'object') return;
+  siteSettings = settings;
+  const ann = settings.announcement || {};
+  const banner = $('announcement-banner');
+  if (ann.enabled && ann.text) {
+    banner.textContent = ann.text;
+    banner.classList.remove('hidden');
+  } else {
+    banner.classList.add('hidden');
+  }
+  if (typeof settings.stayThreshold === 'number' && settings.stayThreshold >= 1) {
+    STAY_CARD_MIN_EACH = settings.stayThreshold;
+  }
+  const pools = settings.pools || {};
+  const poolState = [
+    ['nawabian', 'pool-nawabian', 'pool-nawabian-sub', 'Nawabian community'],
+    ['worldwide', 'pool-worldwide', 'pool-worldwide-sub', 'Anyone, anywhere'],
+  ];
+  let anyPoolOn = false;
+  for (const [key, btnId, subId, subText] of poolState) {
+    const on = pools[key] !== false;
+    if (on) anyPoolOn = true;
+    $(btnId).disabled = !on;
+    $(subId).textContent = on ? subText : 'Temporarily unavailable';
+  }
+  const poolsNote = $('pools-note');
+  if (!anyPoolOn) {
+    poolsNote.textContent = 'Chat is temporarily unavailable — both pools are switched off. Please try again later.';
+    poolsNote.classList.remove('hidden');
+  } else if (pools[pool] === false) {
+    poolsNote.textContent = 'That pool is temporarily unavailable — the other pool is selected for you.';
+    poolsNote.classList.remove('hidden');
+    selectPool(pool === 'nawabian' ? 'worldwide' : 'nawabian');
+  } else {
+    poolsNote.classList.add('hidden');
+  }
+  const pun = settings.punishment;
+  if (pun) {
+    const hw = (h) => h + ' hour' + (h === 1 ? '' : 's');
+    $('punishment-summary').textContent =
+      pun.stage1Violations + ' violations suspend you for ' + hw(pun.stage1Hours) +
+      ', another ' + pun.stage2Violations + ' suspend you for ' + hw(pun.stage2Hours) +
+      (pun.finalBan
+        ? ', and one more violation after that permanently bans you'
+        : ', and further cycles of ' + pun.stage2Violations +
+          ' suspend you for ' + hw(pun.stage2Hours) + ' again');
+  }
+  const maint = settings.maintenance || {};
+  if (maint.enabled) {
+    $('maintenance-message').textContent = maint.message ||
+      'Nawabian Strangers is down for maintenance right now. Please try again a little later.';
+    // A chat already running finishes naturally; everywhere else the
+    // maintenance screen takes over (no new chats).
+    if (!inChat && currentView !== 'ban') show('maintenance');
+  } else if (currentView === 'maintenance') {
+    show('home');
+  }
+}
+function fetchSiteSettings() {
+  const httpBase = BACKEND_URL.replace(/^ws/, 'http');
+  fetch(httpBase + '/api/site-settings')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((settings) => { if (settings) applySiteSettings(settings); })
+    .catch(() => { /* socket welcome will carry the settings */ });
 }
 
 // ---------- websocket ----------
@@ -1210,6 +1304,7 @@ function refreshStatusLabel() { refreshMetaLabels(); }
 function handle(msg) {
   switch (msg.type) {
     case 'welcome':
+      if (msg.settings) applySiteSettings(msg.settings);
       updateOnlineCount(msg.online);
       syncFriends(msg.friends);
       flushFriendRemovals(); // removals tapped while offline reach the server now
@@ -1248,6 +1343,22 @@ function handle(msg) {
     }
     case 'presence':
       syncFriends(msg.friends);
+      break;
+
+    case 'site_settings':
+      applySiteSettings(msg.settings);
+      break;
+
+    case 'maintenance':
+      searching = false;
+      if (msg.message) $('maintenance-message').textContent = msg.message;
+      show('maintenance');
+      break;
+
+    case 'pool_disabled':
+      searching = false;
+      toast('That pool is temporarily unavailable.');
+      show('rules');
       break;
 
     case 'friend_removed':
@@ -1724,6 +1835,7 @@ function handle(msg) {
       } else {
         toast(msg.reason === 'offline' ? 'That friend is offline right now.'
           : msg.reason === 'busy' ? 'That friend is in another chat right now.'
+          : msg.reason === 'maintenance' ? 'Chat is down for maintenance right now.'
           : 'Could not send the invite.');
       }
       break;
@@ -1742,6 +1854,7 @@ function handle(msg) {
     }
 
     case 'restored': {
+      if (msg.settings) applySiteSettings(msg.settings);
       updateOnlineCount(msg.online);
       const friends = loadFriends();
       if (!friends.some((f) => f.pairId === msg.pairId)) {
@@ -3112,6 +3225,14 @@ $('pool-worldwide').onclick = () => selectPool('worldwide');
 $('agree-check').onchange = (e) => { $('btn-start-chatting').disabled = !e.target.checked; };
 
 $('btn-start-chatting').onclick = () => {
+  if (siteSettings && siteSettings.maintenance && siteSettings.maintenance.enabled) {
+    applySiteSettings(siteSettings);
+    return;
+  }
+  if (siteSettings && siteSettings.pools && siteSettings.pools[pool] === false) {
+    toast('That pool is temporarily unavailable.');
+    return;
+  }
   finalizeSavedChat();
   show('chat');
   $('messages').innerHTML = '';
@@ -3763,6 +3884,7 @@ function restoreReturnState() {
 // ---------- boot ----------
 renderFriends();
 updateComposer();
+fetchSiteSettings();
 connect();
 if (!restoreReturnState()) show('home');
 </script>
