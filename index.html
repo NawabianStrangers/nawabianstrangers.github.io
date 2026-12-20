@@ -145,7 +145,9 @@
   .note{color:var(--muted);font-size:13.5px;line-height:1.55;margin:2px 2px 14px;}
 
   .pool-label{font-weight:700;font-size:15px;margin-bottom:12px;}
-  .turnstile-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0 0 14px;}
+  .turnstile-wrap{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:0 0 14px;width:100%;}
+  .turnstile-wrap>div{width:100%;}
+  .turnstile-wrap iframe{width:100% !important;}
   .turnstile-wrap .note{margin:0;text-align:center;}
   .pool-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
   .pool-opt{border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:15px 10px;
@@ -657,10 +659,6 @@
       <p class="note" id="friends-empty" style="margin:0">No friends saved yet. Chat with a stranger
         for a while and a “Stay in touch” option will appear — if you both agree,
         they will be saved here so you can chat again.</p>
-      <div class="turnstile-wrap hidden" id="turnstile-home-wrap">
-        <div id="turnstile-home"></div>
-        <p class="note">Quick human check (Cloudflare Turnstile) before inviting a friend.</p>
-      </div>
       <div class="restore-row">
         <input id="restore-input" type="text" placeholder="Reconnect code (NS-XXXX-XXXX)" autocomplete="off">
         <button class="btn small secondary" id="btn-restore">Restore</button>
@@ -720,7 +718,7 @@
 
     <div class="turnstile-wrap hidden" id="turnstile-rules-wrap">
       <div id="turnstile-rules"></div>
-      <p class="note">Quick human check by Cloudflare Turnstile — keeps bots out.</p>
+      <p class="note">Quick human check — keeps bots out.</p>
     </div>
 
     <button class="btn" id="btn-start-chatting" disabled>Start chatting</button>
@@ -906,7 +904,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-20-turnstile';
+const FRONTEND_VERSION = '2026-12-20-turnstile-wide';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -1003,7 +1001,6 @@ function turnstileNeeded() { return turnstileRequired && !turnstileVerified; }
 function renderTurnstileWidgets() {
   const needed = turnstileNeeded();
   $('turnstile-rules-wrap').classList.toggle('hidden', !needed);
-  $('turnstile-home-wrap').classList.toggle('hidden', !needed);
   if (!needed) return;
   if (!window.turnstile) {
     // api.js loads async; retry briefly until it arrives.
@@ -1021,13 +1018,13 @@ function renderTurnstileWidgets() {
     }
     return;
   }
-  for (const id of ['turnstile-rules', 'turnstile-home']) {
+  for (const id of ['turnstile-rules']) {
     if (turnstileWidgets[id] !== undefined) continue;
     try {
       turnstileWidgets[id] = window.turnstile.render('#' + id, {
         sitekey: TURNSTILE_SITE_KEY,
         theme: isDarkTheme() ? 'dark' : 'light',
-        size: 'compact',
+        size: 'flexible',
         callback: (token) => { turnstileToken = token; },
         'expired-callback': () => { turnstileToken = ''; },
         'error-callback': () => { turnstileToken = ''; },
@@ -1042,7 +1039,7 @@ function resetTurnstile() {
     try { window.turnstile.reset(turnstileWidgets[id]); } catch {}
   }
 }
-// Take the current token for one start/invite attempt and immediately
+// Take the current token for one stranger-chat start attempt and immediately
 // reset the widgets (tokens are single-use, win or lose).
 function consumeTurnstileToken() {
   const token = turnstileToken;
@@ -1060,7 +1057,7 @@ function turnstileTokenForStart(context) {
   renderTurnstileWidgets();
   if (!turnstileToken) {
     toast('Please complete the quick human check first.');
-    const wrap = $(context === 'home' ? 'turnstile-home-wrap' : 'turnstile-rules-wrap');
+    const wrap = $('turnstile-rules-wrap');
     if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return null;
   }
@@ -1084,7 +1081,7 @@ let STAY_CARD_MIN_EACH = 15; // admin-set (Site controls); card shows once EACH 
 let siteSettings = null;     // admin site controls, pushed by the server
 let turnstileRequired = false; // server has TURNSTILE_SECRET_KEY set
 let turnstileVerified = false; // passed once this page session
-let turnstileToken = '';       // single-use token from either widget
+let turnstileToken = '';       // single-use token from the widget
 let turnstileWidgets = {};     // container id -> widget id
 let turnstileContext = 'rules'; // where to return on turnstile_required
 let replayingHistory = false;  // suppress the stay card while replaying resumed history
@@ -1136,7 +1133,7 @@ function show(view) {
   $('site-footer').classList.toggle('hidden', view !== 'home');
   window.scrollTo(0, 0);
   if (view === 'chat') scrollMessages();
-  if (view === 'home' || view === 'rules') renderTurnstileWidgets();
+  if (view === 'rules') renderTurnstileWidgets();
 }
 // Track the visible viewport height so the chat screen resizes when the
 // mobile keyboard opens/closes instead of the whole page shifting up.
@@ -1489,7 +1486,7 @@ function handle(msg) {
       resetTurnstile();
       renderTurnstileWidgets();
       toast(msg.message || 'Please complete the human check and try again.', 6000);
-      show(turnstileContext === 'home' ? 'home' : 'rules');
+      show('rules');
       break;
 
     case 'pool_disabled':
@@ -1962,7 +1959,6 @@ function handle(msg) {
     }
 
     case 'invite_sent':
-      markTurnstileVerified();
       toast('Invite sent. Waiting for your friend…');
       break;
     case 'invite_failed':
@@ -3415,11 +3411,8 @@ function renderFriends() {
     chatBtn.textContent = 'Chat';
     chatBtn.disabled = !online; // stale entries are never online
     chatBtn.onclick = () => {
-      const token = turnstileTokenForStart('home');
-      if (token === null) return;
-      const payload = { type: 'invite', pairId: f.pairId };
-      if (token) payload.turnstileToken = token;
-      send(payload);
+      // Saved friends are trusted: no human check for friend invites.
+      send({ type: 'invite', pairId: f.pairId });
     };
     const renameBtn = document.createElement('button');
     renameBtn.className = 'iconbtn';
