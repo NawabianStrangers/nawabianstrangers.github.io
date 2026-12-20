@@ -894,7 +894,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-20-msg-bottom-bar';
+const FRONTEND_VERSION = '2026-12-20-msg-menu-stays-open';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -992,7 +992,8 @@ let msgStore = {};             // messageId -> {text, who, el, mine, theirs} for
 let replyTarget = null;        // {id, text, who} being replied to, or null
 let menuFor = null;            // messageId the open long-press menu belongs to
 let menuHistoryPushed = false; // a history entry backs the open menu (phone back closes it)
-let menuOpenedAt = 0;          // ignore scroll/resize closes right after opening (keyboard dismiss)
+let menuRepositionQueued = false; // a pill reposition loop is already running
+let menuRepositionUntil = 0;      // keep following the bubble until this time (dissolve collapse)
 let selecting = false;         // multi-select (delete) mode is active
 let selectionHistoryPushed = false; // a history entry backs selection mode (phone back exits it)
 let selectedIds = new Set();   // messageIds selected in delete mode
@@ -1048,8 +1049,12 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', () => {
     syncViewportHeight();
     if (inChat) scrollMessagesIfPinned(); // keep latest in view above keyboard, unless reading up
+    scheduleMsgMenuReposition(); // keyboard shift moves the bubble; pill follows
   });
-  window.visualViewport.addEventListener('scroll', syncViewportHeight);
+  window.visualViewport.addEventListener('scroll', () => {
+    syncViewportHeight();
+    scheduleMsgMenuReposition();
+  });
 }
 syncViewportHeight();
 // Live online count, pushed by the server whenever it changes
@@ -1313,6 +1318,7 @@ function refreshMetaLabels() {
     el.after(label); // below the bubble, not inside it
   });
   pinTypingToEnd(); // typing indicator stays below the labels, at the end
+  scheduleMsgMenuReposition(); // label height may have shifted the bubble
 }
 // Kept name for the existing call sites; now refreshes every label.
 function refreshStatusLabel() { refreshMetaLabels(); }
@@ -2076,6 +2082,7 @@ function addMsg(text, who, opts) {
   if (who === 'me') myMsgCount++; else themMsgCount++;
   syncSavedChat(); // whole-chat save keeps up with every new message
   if (!replayingHistory) maybeShowStayCard();
+  scheduleMsgMenuReposition(); // menu stays open; pill follows its bubble
 }
 // (Re)build the quoted-original block inside a bubble from rec.quote.
 // A quote whose original was deleted for everyone arrives (or becomes)
@@ -2118,6 +2125,7 @@ function setMessageText(id, text, edited) {
   if (editTarget && editTarget.id === id) $('edit-snip').textContent = text;
   refreshMetaLabels();
   syncSavedChat();
+  scheduleMsgMenuReposition(); // edited bubble may have changed height
 }
 // Remove bubbles completely (delete for you / for everyone, either
 // side): no tombstone, reactions go with them, quotes referencing
@@ -2180,6 +2188,9 @@ function removeMessages(ids, opts) {
     pendingTap = null;
   }
   refreshMetaLabels(); // Sent/Seen moves to the new latest own bubble
+  // If the selected message was deleted, the menu just closed
+  // above; otherwise follow the bubble through the collapse.
+  scheduleMsgMenuReposition(animate ? 800 : 0);
   if (selecting) updateSelectionUI();
   syncSavedChat(); // saved copy drops them too
 }
@@ -2432,6 +2443,7 @@ function renderReactionBadge(rec) {
   badge.textContent = emojis.join(' ');
   rec.el.appendChild(badge);
   syncSavedChat(); // reactions after Save belong in the saved copy too
+  scheduleMsgMenuReposition();
 }
 // ---------- bubble gestures ----------
 // Swipe to reply (own: left, stranger's: right), tap for the time
@@ -2520,6 +2532,11 @@ function attachBubbleGestures(el) {
     const moveX = e.clientX - startX;
     const moveY = e.clientY - startY;
     if (Math.abs(moveX) > 12 || Math.abs(moveY) > 12) cancelLongPress();
+    // Dragging to scroll after the long-press opened the menu is a
+    // user scroll: dismiss (the pointerdown came before the menu
+    // existed, so the outside-tap handler never saw it).
+    if (longPressed && Math.abs(moveY) > 24
+        && Math.abs(moveY) > Math.abs(moveX)) closeMsgMenu();
     if (Math.abs(moveX) > 24 || Math.abs(moveY) > 24) moved = true;
     if (selecting) {
       // No swipe/reaction while selecting; a real drag is a scroll.
@@ -2599,8 +2616,12 @@ $('reply-cancel').onclick = () => { clearReply(); $('composer').focus(); };
 // reaction pill — it was never delivered, so there is nothing to
 // react to, reply to or edit. Only a bubble at the very top of the
 // screen flips the pill below itself (nowhere else to put it).
-// Closes on outside tap, Escape, scroll, or the phone back button
-// (a pushed history entry, like selection mode).
+// Closes on outside tap, Escape, a USER scroll (wheel / touch drag /
+// scroll keys), or the phone back button (a pushed history entry,
+// like selection mode). It must NOT close when the chat itself
+// updates — a new message, typing indicator or Seen label auto-
+// scrolls/shifts the stream, and the menu stays open with the pill
+// repositioned onto its bubble (owner-reported bug).
 const MENU_ICONS = {
   reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>',
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
@@ -2627,7 +2648,6 @@ function openMsgMenu(id) {
   if (menuFor === id) { closeMsgMenu(); return; } // ⋯ toggles it shut
   closeMsgMenu();
   menuFor = id;
-  menuOpenedAt = Date.now();
   // Phone back button closes the menu (one pushed entry per open).
   try {
     history.pushState({ nsMsgMenu: true }, '');
@@ -2703,27 +2723,62 @@ function openMsgMenu(id) {
   });
   wrap.appendChild(menu);
   document.body.appendChild(wrap);
-  // Place the pill directly above the bubble, aligned to its side
-  // and clamped to the screen edges. The action bar is fixed at
-  // the bottom, so it never needs placement. Only a bubble at the
-  // very top flips the pill below itself. Next frame, so the
-  // keyboard-dismiss layout shift has settled first.
-  if (pill) {
-    requestAnimationFrame(() => {
-      if (menuFor !== id || !wrap.isConnected || !rec.el) return;
-      const r = rec.el.getBoundingClientRect();
-      const gap = 8;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const pillW = pill.offsetWidth;
-      const pillH = pill.offsetHeight;
-      const left = rec.who === 'me' ? r.right - pillW : r.left;
-      pill.style.left = Math.max(8, Math.min(left, vw - pillW - 8)) + 'px';
-      const above = r.top - gap - pillH;
-      const top = above >= 8 ? above : r.bottom + gap; // very top: below
-      pill.style.top = Math.max(8, Math.min(top, vh - pillH - 8)) + 'px';
-    });
+  // Place the pill directly above the bubble (next frame, so the
+  // keyboard-dismiss layout shift has settled first).
+  if (pill) requestAnimationFrame(positionMsgReactionPill);
+}
+// (Re)place the reaction pill directly above its bubble, aligned to
+// the bubble's side and clamped to the screen edges; only a bubble
+// at the very top flips the pill below itself. The action bar is
+// fixed at the bottom, so it never needs placement. Called on open
+// and whenever the layout shifts under an open menu (new message /
+// typing / Seen auto-scroll, label or badge height, resize) — the
+// menu stays open and the pill follows its bubble. If the selected
+// message is gone (deleted by the partner), close gracefully.
+function positionMsgReactionPill() {
+  if (!menuFor) return;
+  const rec = msgStore[menuFor];
+  const wrap = $('msg-menu');
+  if (!rec || !rec.el || !rec.el.isConnected || !wrap) {
+    closeMsgMenu(); // selected message deleted under the open menu
+    return;
   }
+  const pill = wrap.querySelector('.msg-reaction-pill');
+  if (!pill) return; // blocked bubble: bottom bar only, nothing to place
+  const r = rec.el.getBoundingClientRect();
+  const gap = 8;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const pillW = pill.offsetWidth;
+  const pillH = pill.offsetHeight;
+  const left = rec.who === 'me' ? r.right - pillW : r.left;
+  pill.style.left = Math.max(8, Math.min(left, vw - pillW - 8)) + 'px';
+  const above = r.top - gap - pillH;
+  const top = above >= 8 ? above : r.bottom + gap; // very top: below
+  pill.style.top = Math.max(8, Math.min(top, vh - pillH - 8)) + 'px';
+}
+// Coalesced reposition for layout shifts: at most one loop, and a
+// no-op when no menu is open (safe to call from every chat update
+// path). With followMs it keeps repositioning every frame for that
+// long, so the pill rides its bubble through animated shifts (a
+// neighbouring bubble's pixel-dissolve collapse).
+function scheduleMsgMenuReposition(followMs) {
+  if (!menuFor) return;
+  if (followMs) {
+    menuRepositionUntil = Math.max(menuRepositionUntil, Date.now() + followMs);
+  }
+  if (menuRepositionQueued) return;
+  menuRepositionQueued = true;
+  const step = () => {
+    positionMsgReactionPill();
+    if (menuFor && Date.now() < menuRepositionUntil) {
+      requestAnimationFrame(step);
+    } else {
+      menuRepositionQueued = false;
+      menuRepositionUntil = 0;
+    }
+  };
+  requestAnimationFrame(step);
 }
 function copyMessageText(text) {
   const done = () => toast('Copied.');
@@ -2742,24 +2797,37 @@ function fallbackCopy(text, done) {
   catch { toast('Could not copy.'); }
   ta.remove();
 }
-// Outside tap / scroll / resize closes the menu (Escape is handled
-// with the chat menu's keydown listener). Tapping a bubble counts as
-// outside; the hover ⋯ button is exempt so it can toggle it shut.
-// Scroll/resize in the first moments after opening are ignored:
-// dismissing the keyboard shifts the layout and must not instantly
-// close the menu it just revealed the bottom bar for.
+// Dismissal is by USER gesture only (Escape is handled with the
+// chat menu's keydown listener): outside tap, mouse wheel, scroll
+// keys, or dragging from the long-pressed bubble (in its gesture
+// handler). Tapping a bubble counts as outside; the hover ⋯ button
+// is exempt so it can toggle it shut. A scroll EVENT alone must
+// never close the menu: new messages, the typing indicator and
+// Seen labels auto-scroll/shift the stream (and the layout clamps
+// scrollTop when content shrinks), which used to dismiss the menu
+// mid-use. Scroll/resize instead reposition the pill onto its
+// bubble; touch scrolling still dismisses via the pointerdown that
+// starts it, scrollbar dragging likewise.
 document.addEventListener('pointerdown', (e) => {
   if (!menuFor) return;
   if (e.target.closest && (e.target.closest('#msg-menu')
       || e.target.closest('.menu-btn'))) return;
   closeMsgMenu();
 });
-function closeMsgMenuOnScrollOrResize() {
-  if (Date.now() - menuOpenedAt < 400) return;
-  closeMsgMenu();
-}
-$('messages').addEventListener('scroll', closeMsgMenuOnScrollOrResize);
-window.addEventListener('resize', closeMsgMenuOnScrollOrResize);
+document.addEventListener('wheel', (e) => {
+  if (!menuFor) return;
+  if (e.target.closest && e.target.closest('#msg-menu')) return;
+  closeMsgMenu(); // user scrolled with the wheel
+}, { passive: true });
+document.addEventListener('keydown', (e) => {
+  if (!menuFor) return;
+  if (e.target && (e.target.tagName === 'INPUT'
+      || e.target.tagName === 'TEXTAREA')) return;
+  if (['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown']
+      .includes(e.key)) closeMsgMenu(); // user scrolled by keyboard
+});
+$('messages').addEventListener('scroll', scheduleMsgMenuReposition);
+window.addEventListener('resize', scheduleMsgMenuReposition);
 // Phone back button while the menu is open: close it, stay in chat.
 window.addEventListener('popstate', () => {
   if (menuFor) closeMsgMenu(true);
@@ -2951,6 +3019,7 @@ function systemMsg(text, warn, left) {
   el.textContent = text;
   appendToMessages(el); // above the typing indicator, which stays last
   scrollMessagesIfPinned();
+  scheduleMsgMenuReposition();
 }
 // Idempotent: repeated typing events only refresh the expiry timer,
 // they never destroy/recreate the element (that caused visible flicker).
@@ -2981,6 +3050,7 @@ function showTyping() {
     scrollMessagesIfPinned();
   }
   el.textContent = typingLabel();
+  scheduleMsgMenuReposition(); // indicator may have shifted the stream
   clearTimeout(typingHideTimer);
   typingHideTimer = setTimeout(hideTyping, 4000);
 }
@@ -2988,6 +3058,7 @@ function hideTyping() {
   clearTimeout(typingHideTimer);
   const el = $('typing-el');
   if (el) el.remove();
+  scheduleMsgMenuReposition(); // stream may clamp/shift under the menu
 }
 function showBanner(text, buttons) {
   clearBanner();
@@ -3008,10 +3079,12 @@ function showBanner(text, buttons) {
   });
   banner.appendChild(row);
   $('banner-slot').appendChild(banner);
+  scheduleMsgMenuReposition();
 }
 function clearBanner() {
   const b = $('chat-banner');
   if (b) b.remove();
+  scheduleMsgMenuReposition();
 }
 // Once EACH side has sent at least STAY_CARD_MIN_EACH messages in a
 // random chat (so at least 30 total, 15 per person — reactions don't
