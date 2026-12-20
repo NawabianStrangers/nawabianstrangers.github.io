@@ -145,6 +145,8 @@
   .note{color:var(--muted);font-size:13.5px;line-height:1.55;margin:2px 2px 14px;}
 
   .pool-label{font-weight:700;font-size:15px;margin-bottom:12px;}
+  .turnstile-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0 0 14px;}
+  .turnstile-wrap .note{margin:0;text-align:center;}
   .pool-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
   .pool-opt{border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:15px 10px;
     font-size:15px;font-weight:700;cursor:pointer;text-align:center;color:var(--ink);}
@@ -612,6 +614,7 @@
     padding:16px;margin-top:14px;font-size:14.5px;line-height:1.55;}
   .ban-status .btn{margin-top:12px;}
 </style>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
 <body>
 <div class="wrap">
@@ -654,6 +657,10 @@
       <p class="note" id="friends-empty" style="margin:0">No friends saved yet. Chat with a stranger
         for a while and a “Stay in touch” option will appear — if you both agree,
         they will be saved here so you can chat again.</p>
+      <div class="turnstile-wrap hidden" id="turnstile-home-wrap">
+        <div id="turnstile-home"></div>
+        <p class="note">Quick human check (Cloudflare Turnstile) before inviting a friend.</p>
+      </div>
       <div class="restore-row">
         <input id="restore-input" type="text" placeholder="Reconnect code (NS-XXXX-XXXX)" autocomplete="off">
         <button class="btn small secondary" id="btn-restore">Restore</button>
@@ -709,6 +716,11 @@
           <a href="/terms">Terms</a> and the
           <a href="/privacy">Privacy Policy</a>.</span>
       </label>
+    </div>
+
+    <div class="turnstile-wrap hidden" id="turnstile-rules-wrap">
+      <div id="turnstile-rules"></div>
+      <p class="note">Quick human check by Cloudflare Turnstile — keeps bots out.</p>
     </div>
 
     <button class="btn" id="btn-start-chatting" disabled>Start chatting</button>
@@ -894,7 +906,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-20-msg-menu-stays-open';
+const FRONTEND_VERSION = '2026-12-20-turnstile';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -969,6 +981,90 @@ function setTheme(theme) {
   localStorage.setItem(LS_THEME, theme);
   const toggle = document.getElementById('menu-dark-toggle');
   if (toggle) toggle.checked = theme === 'dark';
+  // Turnstile widget follows the theme: rebuild it in the new colours.
+  if (window.turnstile && Object.keys(turnstileWidgets).length) {
+    for (const id of Object.keys(turnstileWidgets)) {
+      try { window.turnstile.remove(turnstileWidgets[id]); } catch {}
+    }
+    turnstileWidgets = {};
+    turnstileToken = '';
+    renderTurnstileWidgets();
+  }
+}
+
+// ---------- Cloudflare Turnstile human check ----------
+// Public site key (safe to ship); the secret key lives only in the
+// server environment. Widgets render only when the server says the
+// check is required (secret set) and this session has not passed yet,
+// so the site keeps working before the secret is configured and if
+// Cloudflare's script is blocked while it is off.
+const TURNSTILE_SITE_KEY = '0x4AAAAAAG45rm8p1ZVFWtQ-';
+function turnstileNeeded() { return turnstileRequired && !turnstileVerified; }
+function renderTurnstileWidgets() {
+  const needed = turnstileNeeded();
+  $('turnstile-rules-wrap').classList.toggle('hidden', !needed);
+  $('turnstile-home-wrap').classList.toggle('hidden', !needed);
+  if (!needed) return;
+  if (!window.turnstile) {
+    // api.js loads async; retry briefly until it arrives.
+    if (!renderTurnstileWidgets.retrying) {
+      renderTurnstileWidgets.retrying = true;
+      let tries = 0;
+      const iv = setInterval(() => {
+        tries++;
+        if (window.turnstile || tries > 20) {
+          clearInterval(iv);
+          renderTurnstileWidgets.retrying = false;
+          renderTurnstileWidgets();
+        }
+      }, 500);
+    }
+    return;
+  }
+  for (const id of ['turnstile-rules', 'turnstile-home']) {
+    if (turnstileWidgets[id] !== undefined) continue;
+    try {
+      turnstileWidgets[id] = window.turnstile.render('#' + id, {
+        sitekey: TURNSTILE_SITE_KEY,
+        theme: isDarkTheme() ? 'dark' : 'light',
+        size: 'compact',
+        callback: (token) => { turnstileToken = token; },
+        'expired-callback': () => { turnstileToken = ''; },
+        'error-callback': () => { turnstileToken = ''; },
+      });
+    } catch { /* script still loading; retried on view/settings */ }
+  }
+}
+function resetTurnstile() {
+  turnstileToken = '';
+  if (!window.turnstile) return;
+  for (const id of Object.keys(turnstileWidgets)) {
+    try { window.turnstile.reset(turnstileWidgets[id]); } catch {}
+  }
+}
+// Take the current token for one start/invite attempt and immediately
+// reset the widgets (tokens are single-use, win or lose).
+function consumeTurnstileToken() {
+  const token = turnstileToken;
+  resetTurnstile();
+  return token;
+}
+function markTurnstileVerified() {
+  if (!turnstileVerified) { turnstileVerified = true; renderTurnstileWidgets(); }
+}
+// Returns a token to send, '' when no check is needed, or null when
+// the user still has to complete the check (toast shown).
+function turnstileTokenForStart(context) {
+  turnstileContext = context;
+  if (!turnstileNeeded()) return '';
+  renderTurnstileWidgets();
+  if (!turnstileToken) {
+    toast('Please complete the quick human check first.');
+    const wrap = $(context === 'home' ? 'turnstile-home-wrap' : 'turnstile-rules-wrap');
+    if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return null;
+  }
+  return consumeTurnstileToken();
 }
 
 // ---------- state ----------
@@ -986,6 +1082,11 @@ let stayCardShown = false;     // stay-in-touch card already shown in this chat
 let stayCardDismissed = false; // user tapped "No thanks" in this chat
 let STAY_CARD_MIN_EACH = 15; // admin-set (Site controls); card shows once EACH side sent this many
 let siteSettings = null;     // admin site controls, pushed by the server
+let turnstileRequired = false; // server has TURNSTILE_SECRET_KEY set
+let turnstileVerified = false; // passed once this page session
+let turnstileToken = '';       // single-use token from either widget
+let turnstileWidgets = {};     // container id -> widget id
+let turnstileContext = 'rules'; // where to return on turnstile_required
 let replayingHistory = false;  // suppress the stay card while replaying resumed history
 const REACTION_EMOJIS = ['❤️', '😆', '😮', '😢', '😡', '👍']; // long-press reaction pill (no "+" button)
 let msgStore = {};             // messageId -> {text, who, el, mine, theirs} for reactions/replies
@@ -1035,6 +1136,7 @@ function show(view) {
   $('site-footer').classList.toggle('hidden', view !== 'home');
   window.scrollTo(0, 0);
   if (view === 'chat') scrollMessages();
+  if (view === 'home' || view === 'rules') renderTurnstileWidgets();
 }
 // Track the visible viewport height so the chat screen resizes when the
 // mobile keyboard opens/closes instead of the whole page shifting up.
@@ -1081,6 +1183,10 @@ function toast(text, durationMs) {
 function applySiteSettings(settings) {
   if (!settings || typeof settings !== 'object') return;
   siteSettings = settings;
+  if (typeof settings.turnstileRequired === 'boolean') {
+    turnstileRequired = settings.turnstileRequired;
+    renderTurnstileWidgets();
+  }
   const ann = settings.announcement || {};
   const banner = $('announcement-banner');
   if (ann.enabled && ann.text) {
@@ -1377,6 +1483,15 @@ function handle(msg) {
       show('maintenance');
       break;
 
+    case 'turnstile_required':
+      searching = false;
+      turnstileVerified = false;
+      resetTurnstile();
+      renderTurnstileWidgets();
+      toast(msg.message || 'Please complete the human check and try again.', 6000);
+      show(turnstileContext === 'home' ? 'home' : 'rules');
+      break;
+
     case 'pool_disabled':
       searching = false;
       toast('That pool is temporarily unavailable.');
@@ -1402,6 +1517,7 @@ function handle(msg) {
       break;
 
     case 'searching':
+      markTurnstileVerified();
       searching = true; inChat = false;
       chatEndedPartner = false; chatReported = false; chatBlocked = false;
       clearDraft(); // also closes menu/selection/edit from any old chat
@@ -1846,6 +1962,7 @@ function handle(msg) {
     }
 
     case 'invite_sent':
+      markTurnstileVerified();
       toast('Invite sent. Waiting for your friend…');
       break;
     case 'invite_failed':
@@ -3160,7 +3277,15 @@ function showChatOverCard() {
   const newBtn = document.createElement('button');
   newBtn.className = 'btn';
   newBtn.textContent = 'New chat';
-  newBtn.onclick = () => { finalizeSavedChat(); clearDraft(); send({ type: 'find', pool }); };
+  newBtn.onclick = () => {
+    if (turnstileNeeded()) {
+      turnstileContext = 'rules';
+      toast('Please complete the quick human check first.');
+      show('rules');
+      return;
+    }
+    finalizeSavedChat(); clearDraft(); send({ type: 'find', pool });
+  };
   row.appendChild(newBtn);
   card.appendChild(row);
   $('messages').appendChild(card);
@@ -3289,7 +3414,13 @@ function renderFriends() {
     chatBtn.className = 'iconbtn';
     chatBtn.textContent = 'Chat';
     chatBtn.disabled = !online; // stale entries are never online
-    chatBtn.onclick = () => { send({ type: 'invite', pairId: f.pairId }); };
+    chatBtn.onclick = () => {
+      const token = turnstileTokenForStart('home');
+      if (token === null) return;
+      const payload = { type: 'invite', pairId: f.pairId };
+      if (token) payload.turnstileToken = token;
+      send(payload);
+    };
     const renameBtn = document.createElement('button');
     renameBtn.className = 'iconbtn';
     renameBtn.textContent = 'Rename';
@@ -3352,6 +3483,8 @@ $('btn-start-chatting').onclick = () => {
     toast('That pool is temporarily unavailable.');
     return;
   }
+  const token = turnstileTokenForStart('rules');
+  if (token === null) return;
   finalizeSavedChat();
   show('chat');
   $('messages').innerHTML = '';
@@ -3363,11 +3496,13 @@ $('btn-start-chatting').onclick = () => {
     $('chat-who').textContent = 'Connecting…';
     setChatStatus('Connecting…');
     const wait = setInterval(() => {
-      if (wsReady) { clearInterval(wait); send({ type: 'find', pool }); }
+      if (wsReady) { clearInterval(wait); const p = { type: 'find', pool }; if (token) p.turnstileToken = token; send(p); }
     }, 400);
     setTimeout(() => clearInterval(wait), 90000);
   } else {
-    send({ type: 'find', pool });
+    const payload = { type: 'find', pool };
+    if (token) payload.turnstileToken = token;
+    send(payload);
   }
 };
 
@@ -3450,6 +3585,14 @@ $('composer').addEventListener('input', (e) => {
 
 $('btn-next').onclick = () => {
   if (!inChat) return; // disabled after the partner left; card offers New chat
+  if (turnstileNeeded()) {
+    // Entered via a friend invite without passing the check yet:
+    // Next joins the stranger pool, so verify first on Before-you-start.
+    turnstileContext = 'rules';
+    toast('Please complete the quick human check first.');
+    show('rules');
+    return;
+  }
   // Works in every chat, friend chats included: leave and search for a
   // new random stranger in the current pool (the pool this chat came
   // from, or the last selected pool for a friend chat from home).
