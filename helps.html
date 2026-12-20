@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Helps — Nawabian Strangers</title>
+<meta name="description" content="Help Center for Nawabian Strangers — common questions about anonymous chat, pools, saving chats, reporting and blocking, plus a contact form to write to us.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://nawabianstrangers.github.io/helps">
+<meta name="theme-color" content="#0e7a5f">
+<meta property="og:title" content="Helps — Nawabian Strangers">
+<meta property="og:description" content="Help Center for Nawabian Strangers — common questions about anonymous chat, pools, saving chats, reporting and blocking, plus a contact form to write to us.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://nawabianstrangers.github.io/helps">
+<meta property="og:site_name" content="Nawabian Strangers">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Helps — Nawabian Strangers">
+<meta name="twitter:description" content="Help Center for Nawabian Strangers — common questions about anonymous chat, pools, saving chats, reporting and blocking, plus a contact form to write to us.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='24' cy='32' r='18' fill='%230fa47a'/%3E%3Ccircle cx='42' cy='32' r='18' fill='%23f4536a' fill-opacity='0.9'/%3E%3C/svg%3E">
+<script>
+// Apply the saved day/night choice before first paint (no flash).
+if (localStorage.getItem('ns_theme') === 'dark') {
+  document.documentElement.setAttribute('data-theme', 'dark');
+}
+</script>
+<style>
+  :root{
+    --green:#0e7a5f; --green-dark:#0a5c47; --green-soft:#e3f2ec;
+    --ink:#14201b; --muted:#5b6b64; --card:#ffffff; --line:#dce8e1;
+    --bg:#eef5f1; --danger:#b3261e; --radius:16px;
+    --dot:#cfe0d6; --doc-ink:#2c3a34;
+    --warn-ink:#9a6a00; --warn-bg:#fff7e0; --warn-line:#f0dfae;
+    --danger-line:#f0c9c6; --shadow:rgba(20,60,45,.05);
+    color-scheme:light;
+  }
+  /* Night mode: dark green-black background, dark cards, light text,
+     same green accents (matching the reference site's dark look).
+     Toggled by the sun/moon button in the home header; the choice is
+     saved in localStorage (ns_theme). Default is day/light. */
+  html[data-theme="dark"]{
+    --green:#12a37c; --green-dark:#3ecf9f; --green-soft:#17362b;
+    --ink:#e8f2ed; --muted:#9db4aa; --card:#13211c; --line:#24382f;
+    --bg:#0b1512; --danger:#ff8a80;
+    --dot:#1a2c24; --doc-ink:#cfe0d6;
+    --warn-ink:#f2c94c; --warn-bg:#2c2410; --warn-line:#57471a;
+    --danger-line:#5c2b28; --shadow:rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  /* No fixed height on html/body: the page must grow with its content.
+     (height:100% + a shrinkable .wrap made the footer render on top of
+     the friends card whenever the content was taller than the screen.) */
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg);
+    background-image:radial-gradient(var(--dot) 1px, transparent 1px);
+    background-size:22px 22px;
+    color:var(--ink);
+    display:flex; flex-direction:column; min-height:100dvh;
+  }
+  /* flex:1 0 auto — the wrap grows to fit its content and never shrinks
+     below it, so the footer always sits below the cards in normal flow
+     and can never overlap them or block taps. */
+  .wrap{width:100%; max-width:560px; margin:0 auto; padding:20px 16px 12px; flex:1 0 auto; display:flex; flex-direction:column;}
+  /* Chat view is a fixed-height app screen sized to the *visible*
+     viewport (--vvh tracks visualViewport, so the on-screen keyboard
+     shrinks the chat area instead of shoving the whole page up).
+     Header stays at the top, messages scroll in the middle, and the
+     composer sits directly above the keyboard. The footer is hidden
+     in chat so it can never push the composer around. */
+  body.chat-open{height:var(--vvh,100dvh); min-height:0; overflow:hidden;}
+  /* Only in chat may the wrap shrink to the visible viewport; leaving
+     chat removes .chat-open and the normal page layout fully returns. */
+  body.chat-open .wrap{padding-top:10px; padding-bottom:10px; flex:1 1 auto; min-height:0;}
+  body.chat-open footer{display:none;}
+  .hidden{display:none !important;}
+
+  header.top{display:flex; align-items:center; gap:10px; padding:6px 2px 18px;}
+  .logo{width:40px;height:40px;border-radius:12px;background:var(--green);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;letter-spacing:.5px;}
+  .brand{font-size:20px;font-weight:800;letter-spacing:-.02em;}
+  .brand small{display:block;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.02em;}
+  /* Live "● N online" count (landing header + chat header) */
+  .online-line{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--green-dark);}
+  /* The green online dot blinks continuously (owner's spec), on the
+     home header and in the chat header alike. */
+  .online-line .odot{width:8px;height:8px;border-radius:50%;background:#22b573;flex:0 0 auto;
+    animation:odot-blink 1.6s ease-in-out infinite;}
+  @keyframes odot-blink{
+    0%,100%{opacity:1;transform:scale(1);}
+    50%{opacity:.3;transform:scale(.78);}
+  }
+  .brand .online-line{margin-top:1px;}
+  .backbtn{border:none;background:none;font-size:22px;cursor:pointer;color:var(--ink);padding:4px 8px 4px 0;}
+  /* Day/night toggle, top-right of the home header. Drawn SVG icons
+     (not emoji): the moon shows in night/dark mode, the sun in day mode. */
+  .theme-toggle{flex:0 0 auto;width:42px;height:42px;border-radius:12px;
+    border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .theme-toggle:hover{border-color:var(--green);color:var(--green-dark);}
+  .theme-toggle svg{width:21px;height:21px;display:none;}
+  /* Saved-chats (bookmark) button, immediately left of the day/night
+     toggle in the home header; same drawn-SVG style, theme-aware. */
+  .saved-toggle{margin-left:auto;flex:0 0 auto;width:42px;height:42px;border-radius:12px;
+    border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .saved-toggle:hover{border-color:var(--green);color:var(--green-dark);}
+  .saved-toggle svg{width:20px;height:20px;display:block;}
+  html[data-theme="dark"] .theme-toggle .icon-moon{display:block;}
+  html:not([data-theme="dark"]) .theme-toggle .icon-sun{display:block;}
+  .pagetitle{font-size:22px;font-weight:800;letter-spacing:-.02em;}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px;box-shadow:0 2px 10px var(--shadow);margin-bottom:14px;}
+  h1.hero{font-size:30px;line-height:1.15;letter-spacing:-.02em;margin:10px 0 10px;}
+  .lead{color:var(--muted);font-size:15.5px;line-height:1.55;}
+  .features{list-style:none;margin-top:14px;display:grid;gap:10px;}
+  .features li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.45;}
+  .features .dot{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--green-soft);
+    color:var(--green-dark);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;margin-top:1px;}
+
+  .btn{display:block;width:100%;border:none;cursor:pointer;border-radius:999px;
+    padding:16px 20px;font-size:16.5px;font-weight:700;background:var(--green);color:#fff;
+    transition:background .15s, opacity .15s;text-align:center;}
+  .btn:hover{background:var(--green-dark);}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+  .btn.secondary{background:var(--card);color:var(--ink);border:1.5px solid var(--line);}
+  .btn.secondary:hover{border-color:var(--green);color:var(--green-dark);background:var(--card);}
+  .btn.danger{background:var(--card);color:var(--danger);border:1.5px solid var(--danger-line);}
+  .btn.small{width:auto;padding:9px 16px;font-size:14px;display:inline-block;}
+
+  .rules{list-style:none;}
+  .rules li{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--line);}
+  .rules li:last-child{border-bottom:none;padding-bottom:2px;}
+  .rules li:first-child{padding-top:2px;}
+  .tag{flex:0 0 auto;min-width:78px;text-align:center;background:var(--green-soft);color:var(--green-dark);
+    font-size:11.5px;font-weight:800;letter-spacing:.06em;padding:4px 8px;border-radius:8px;margin-top:1px;}
+  .rules p{font-size:14.5px;line-height:1.5;}
+  .note{color:var(--muted);font-size:13.5px;line-height:1.55;margin:2px 2px 14px;}
+
+  .pool-label{font-weight:700;font-size:15px;margin-bottom:12px;}
+  .pool-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .pool-opt{border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:15px 10px;
+    font-size:15px;font-weight:700;cursor:pointer;text-align:center;color:var(--ink);}
+  .pool-opt .sub{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:3px;}
+  .pool-opt.selected{border-color:var(--green);background:var(--green-soft);color:var(--green-dark);}
+
+  .agree{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;line-height:1.5;cursor:pointer;}
+  .agree input{width:20px;height:20px;margin-top:1px;accent-color:var(--green);flex:0 0 auto;}
+  .agree a{color:var(--green-dark);font-weight:600;}
+
+  .doc h2{font-size:17px;margin:16px 0 6px;}
+  .doc h2:first-child{margin-top:0;}
+  .doc p,.doc li{font-size:14.5px;line-height:1.6;color:var(--doc-ink);}
+  .doc ul{margin:6px 0 6px 18px;}
+  .doc .updated{color:var(--muted);font-size:13px;margin-bottom:10px;}
+
+  /* friends */
+  .section-title{font-size:15px;font-weight:800;margin:4px 2px 10px;}
+  .friend{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap;}
+  .friend:last-child{border-bottom:none;padding-bottom:2px;}
+  .friend:first-of-type{padding-top:2px;}
+  .avatar{width:40px;height:40px;border-radius:50%;background:var(--green-soft);color:var(--green-dark);
+    display:flex;align-items:center;justify-content:center;font-weight:800;position:relative;flex:0 0 auto;}
+  .presence{position:absolute;right:0;bottom:0;width:11px;height:11px;border-radius:50%;
+    background:#b9c6bf;border:2px solid var(--card);}
+  .presence.on{background:#22b573;}
+  .friend .meta{flex:1 1 140px;min-width:0;}
+  .friend .name{font-weight:700;font-size:15px;overflow-wrap:anywhere;}
+  .friend .status{font-size:12.5px;color:var(--muted);}
+  .friend .actions{display:flex;gap:6px;flex-wrap:wrap;}
+  .iconbtn{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;
+    font-size:13px;font-weight:700;cursor:pointer;color:var(--ink);}
+  .iconbtn:hover{border-color:var(--green);color:var(--green-dark);}
+  .iconbtn:disabled{opacity:.45;cursor:not-allowed;}
+  .code-line{font-size:12.5px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere;}
+  .code-line code{background:var(--green-soft);color:var(--green-dark);padding:1px 6px;border-radius:6px;font-weight:700;white-space:nowrap;}
+  /* Narrow phones: avatar + name/status/code on the first line, the
+     Chat/Rename/Remove buttons on their own line below — no overlap. */
+  @media (max-width:480px){
+    .friend .actions{flex-basis:100%;padding-left:52px;}
+  }
+  .restore-row{display:flex;gap:8px;margin-top:12px;}
+  .restore-row input{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;
+    font-size:14px;text-transform:uppercase;min-width:0;background:var(--card);color:var(--ink);}
+  .restore-row input:focus{outline:none;border-color:var(--green);}
+
+  /* chat */
+  #view-chat{flex:1;display:flex;flex-direction:column;min-height:0;}
+  /* Chat header: a rounded bar across the top (owner's reference
+     layout) — two overlapping circles (green + red, same in both
+     themes), "Chatting with a stranger" title, blinking green dot +
+     online count and status below it, three-dot menu on the right.
+     Theme-aware via the card/line/ink variables: light bar with dark
+     text in day mode, dark bar with light text in night mode. */
+  .chat-head{position:relative;display:flex;align-items:center;gap:11px;
+    background:var(--card);border:1px solid var(--line);border-radius:20px;
+    padding:10px 8px 10px 14px;margin-bottom:12px;
+    box-shadow:0 2px 10px var(--shadow);}
+  .chat-circles{display:flex;flex:0 0 auto;}
+  .chat-circles .cc{width:30px;height:30px;border-radius:50%;border:2px solid var(--card);}
+  .chat-circles .cc.green{background:#0fa47a;}
+  .chat-circles .cc.red{background:#f4536a;margin-left:-11px;}
+  .chat-head .who{flex:1;min-width:0;font-weight:800;font-size:16px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .chat-head .who .sub-line{display:flex;align-items:center;gap:7px;margin-top:1px;}
+  .chat-head .who .online-line{font-size:12px;}
+  .chat-head .who .chat-status{font-weight:600;color:var(--muted);font-size:12px;}
+  .chat-menu-btn{flex:0 0 auto;width:40px;height:40px;border:none;border-radius:13px;
+    background:var(--green-soft);color:var(--ink);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;}
+  .chat-menu-btn:hover{color:var(--green-dark);}
+  .chat-menu-btn svg{width:20px;height:20px;display:block;}
+  /* Three-dot dropdown (theme-aware card): End chat / Report stranger /
+     Block stranger / Save chat on this phone / divider / Dark mode
+     toggle. No Sound option (owner's spec). */
+  .chat-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:58;
+    width:min(300px,86vw);background:var(--card);border:1px solid var(--line);
+    border-radius:18px;box-shadow:0 14px 36px rgba(10,40,30,.24);padding:8px;}
+  .chat-menu .menu-item{display:flex;align-items:center;gap:13px;width:100%;
+    border:none;background:none;cursor:pointer;text-align:left;color:var(--ink);
+    font-size:15.5px;font-weight:600;padding:12px 12px;border-radius:12px;
+    font-family:inherit;}
+  .chat-menu .menu-item:hover{background:var(--green-soft);}
+  .chat-menu .menu-item:disabled{opacity:.4;cursor:not-allowed;}
+  .chat-menu .menu-item:disabled:hover{background:none;}
+  .chat-menu .menu-item.danger{color:var(--danger);}
+  .chat-menu .menu-item svg{width:20px;height:20px;flex:0 0 auto;display:block;}
+  .chat-menu .menu-divider{border-top:1px solid var(--line);margin:7px 6px;}
+  .chat-menu .menu-item .switch{margin-left:auto;flex:0 0 auto;position:relative;
+    width:50px;height:29px;}
+  .chat-menu .menu-item .switch input{position:absolute;opacity:0;inset:0;
+    width:100%;height:100%;margin:0;cursor:pointer;z-index:2;}
+  .chat-menu .menu-item .switch .track{position:absolute;inset:0;border-radius:999px;
+    background:#b9c6bf;transition:background .15s;}
+  html[data-theme="dark"] .chat-menu .menu-item .switch .track{background:#2c4438;}
+  .chat-menu .menu-item .switch .track::after{content:'';position:absolute;top:3px;left:3px;
+    width:23px;height:23px;border-radius:50%;background:#fff;
+    box-shadow:0 1px 4px rgba(0,0,0,.25);transition:transform .15s;}
+  .chat-menu .menu-item .switch input:checked + .track{background:var(--green);}
+  .chat-menu .menu-item .switch input:checked + .track::after{transform:translateX(21px);}
+  .messages{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:8px;
+    padding:6px 2px 12px;min-height:0;}
+  /* Wrapper so the new-message pill can overlay the bottom of the
+     message list, just above the composer (Messenger-style). */
+  .messages-wrap{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;}
+  /* Shown only while scrolled up reading old messages and the partner
+     sends new ones: preview of the latest, tap to jump to it. Theme-
+     aware via ink/bg (inverts in night mode, like the Next pill). */
+  .new-msg-pill{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;z-index:40;
+    display:flex;align-items:center;gap:8px;max-width:88%;border:none;cursor:pointer;
+    background:var(--ink);color:var(--bg);border-radius:999px;padding:9px 15px;
+    font-family:inherit;font-size:14px;font-weight:600;
+    box-shadow:0 8px 24px rgba(20,60,45,.28);}
+  .new-msg-pill .nmp-dot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:#0fa47a;}
+  .new-msg-pill .nmp-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .new-msg-pill svg{flex:0 0 auto;width:16px;height:16px;display:block;}
+  .msg{max-width:80%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:1.45;
+    word-wrap:break-word;white-space:pre-wrap;position:relative;
+    /* Horizontal drags are swipe-to-reply (handled in JS); vertical
+       movement still scrolls the message list natively. */
+    touch-action:pan-y;user-select:none;-webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent;cursor:pointer;-webkit-touch-callout:none;}
+  .msg.me{align-self:flex-end;background:var(--green);color:#fff;border-bottom-right-radius:6px;}
+  .msg.them{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px;}
+  .msg.swiping{transition:none;}
+  .msg.snapback{transition:transform .18s ease;}
+  /* Blocked by the server (contact details): shown to the sender only,
+     clearly marked not sent. The partner never receives it. */
+  .msg.blocked{opacity:.55;cursor:default;}
+  .msg.blocked .reply-btn{display:none !important;}
+  /* "Not sent" label BELOW the blocked bubble (sibling element, like
+     the Sent/Seen .msg-status label — not inside the bubble). */
+  .not-sent{align-self:flex-end;text-align:right;font-size:11.5px;font-weight:700;
+    line-height:1.3;margin:-5px 4px 0 0;color:var(--danger);}
+  /* Text status BELOW my latest bubble, Messenger-style (no tick
+     icons): "Sent" once the server accepted it (partner away =
+     buffered), "Seen" once the partner's browser received it. Small
+     muted gray, right-aligned under the bubble (a sibling element in
+     the message list, not inside the bubble); var(--muted) keeps it
+     readable in both themes. Only the latest own message has one. */
+  .msg-status{align-self:flex-end;text-align:right;font-size:11.5px;font-weight:600;
+    line-height:1.3;margin:-5px 4px 0 0;color:var(--muted);}
+  /* Small label BELOW a bubble combining, as applicable, the message
+     time (tap a bubble to toggle), "Edited", and Sent/Seen on my
+     latest own bubble — one muted line, e.g. "7:42 PM · Edited · Seen".
+     Right-aligned under my bubbles, left-aligned under theirs. */
+  .msg-meta{font-size:11.5px;font-weight:600;line-height:1.3;
+    margin:-4px 4px 0;color:var(--muted);}
+  .msg.has-reaction + .msg-meta,.msg.has-reaction + .not-sent{margin-top:7px;}
+  .msg-meta.me{align-self:flex-end;text-align:right;}
+  .msg-meta.them{align-self:flex-start;text-align:left;}
+  .msg .quote.deleted{font-style:italic;opacity:.75;}
+  /* Multi-select (delete) mode: a check circle on each bubble's outer
+     top corner plus a green outline on selected bubbles. */
+  .msg .select-check{position:absolute;top:-9px;width:22px;height:22px;
+    border-radius:50%;background:var(--card);border:2px solid var(--muted);
+    color:#fff;display:none;align-items:center;justify-content:center;z-index:3;
+    box-shadow:0 2px 6px rgba(20,60,45,.18);}
+  #messages.selecting .msg .select-check{display:flex;}
+  .msg.me .select-check{left:-9px;}
+  .msg.them .select-check{right:-9px;}
+  .msg .select-check svg{width:13px;height:13px;display:block;opacity:0;}
+  .msg.selected{outline:2.5px solid var(--green);outline-offset:2px;}
+  .msg.them.selected{background:var(--green-soft);}
+  .msg.selected .select-check{background:var(--green);border-color:var(--green);}
+  .msg.selected .select-check svg{opacity:1;}
+  #messages.selecting .msg .reply-btn,
+  #messages.selecting .msg .menu-btn{display:none !important;}
+  /* Long-press / hover-⋯ message actions, in two separate floating
+     pieces (owner's design): the reaction pill floats ABOVE the
+     bubble like the original reaction bar, and the action menu sits
+     BELOW it — never one big card, and no time header (the time is
+     single-tap only). The wrapper covers the screen but lets taps
+     through, so an outside tap still closes both pieces. */
+  .msg-menu-wrap{position:fixed;inset:0;z-index:57;pointer-events:none;}
+  .msg-reaction-pill{position:absolute;display:flex;gap:2px;align-items:center;
+    background:var(--card);border:1px solid var(--line);border-radius:999px;
+    box-shadow:0 10px 28px rgba(10,40,30,.22);padding:5px 7px;
+    pointer-events:auto;animation:msg-menu-pop .16s ease-out;}
+  .msg-reaction-pill button{width:38px;height:38px;border:none;background:none;
+    font-size:23px;line-height:1;padding:0;border-radius:50%;
+    cursor:pointer;font-family:inherit;display:flex;align-items:center;
+    justify-content:center;transition:transform .12s ease;}
+  .msg-reaction-pill button:hover{transform:scale(1.18);}
+  .msg-reaction-pill button:active{transform:scale(1.3);}
+  .msg-reaction-pill button.mine{background:var(--green-soft);}
+  .msg-menu{position:absolute;width:232px;max-width:calc(100vw - 16px);background:var(--card);
+    border:1px solid var(--line);border-radius:18px;
+    box-shadow:0 14px 36px rgba(10,40,30,.24);padding:8px;
+    pointer-events:auto;animation:msg-menu-pop .16s ease-out;}
+  @keyframes msg-menu-pop{
+    from{opacity:0;transform:scale(.92) translateY(4px);}
+    to{opacity:1;transform:scale(1) translateY(0);}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .msg-reaction-pill,.msg-menu{animation:none;}
+  }
+  .msg-menu .msg-menu-item{display:flex;align-items:center;gap:13px;width:100%;
+    border:none;background:none;cursor:pointer;text-align:left;color:var(--ink);
+    font-size:15.5px;font-weight:600;padding:11px 12px;border-radius:12px;
+    font-family:inherit;}
+  .msg-menu .msg-menu-item:hover{background:var(--green-soft);}
+  .msg-menu .msg-menu-item.danger{color:var(--danger);}
+  .msg-menu .msg-menu-item svg{width:20px;height:20px;flex:0 0 auto;display:block;}
+  /* Selection bar replacing the composer while choosing messages to
+     delete: count + Delete for you / Delete for everyone on ONE line
+     (no Cancel button — the phone back button or unmarking every
+     message leaves selection mode). */
+  .selection-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;
+    background:var(--card);border:1.5px solid var(--line);border-radius:20px;
+    padding:10px;margin-top:8px;}
+  .selection-bar .sel-count{font-weight:800;font-size:14px;white-space:nowrap;
+    margin-right:auto;padding-left:6px;}
+  .selection-bar .sel-btn{border:1.5px solid var(--line);background:var(--card);
+    color:var(--ink);border-radius:999px;padding:9px 12px;font-size:13px;
+    font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;
+    flex:0 1 auto;min-width:0;}
+  @media (max-width:400px){
+    .selection-bar{gap:6px;padding:8px;}
+    .selection-bar .sel-count{font-size:12.5px;padding-left:2px;}
+    .selection-bar .sel-btn{padding:8px 9px;font-size:12px;}
+  }
+  .selection-bar .sel-btn:hover{border-color:var(--green);color:var(--green-dark);}
+  .selection-bar .sel-btn.danger{color:var(--danger);border-color:var(--danger-line);}
+  .selection-bar .sel-btn:disabled{opacity:.45;cursor:not-allowed;}
+  /* Quoted original inside a reply bubble */
+  .msg .quote{background:rgba(20,60,45,.07);border-left:3px solid var(--green);
+    border-radius:8px;padding:6px 9px;margin-bottom:7px;font-size:13px;line-height:1.4;
+    white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+  .msg.me .quote{background:rgba(255,255,255,.18);border-left-color:#fff;}
+  .msg .quote .qwho{display:block;font-weight:700;font-size:12px;margin-bottom:1px;}
+  .msg.them .quote .qwho{color:var(--green-dark);}
+  /* Reaction badge overlapping the bubble's bottom corner */
+  .msg.has-reaction{margin-bottom:11px;}
+  .msg .reaction-badge{position:absolute;bottom:-11px;background:var(--card);border:1px solid var(--line);
+    border-radius:999px;padding:1px 6px;font-size:12.5px;line-height:1.35;
+    box-shadow:0 2px 6px rgba(20,60,45,.14);white-space:nowrap;}
+  .msg.me .reaction-badge{right:8px;}
+  .msg.them .reaction-badge{left:8px;}
+  /* Pixel-dissolve delete animation: the bubble fades/collapses while
+     ONE shared full-screen canvas overlay of its pixels drifts away
+     (see dissolveBubble — bulk deletes share the canvas and a capped
+     particle budget, so many bubbles can dissolve at once smoothly).
+     Selection/hover affordances never show on a dissolving bubble. */
+  .msg.dissolving{pointer-events:none;}
+  .msg.dissolving .select-check,.msg.dissolving .reply-btn,
+  .msg.dissolving .menu-btn{display:none !important;}
+  .dissolve-canvas{position:fixed;inset:0;z-index:56;pointer-events:none;}
+  /* Desktop reply affordance: a small circular reply-arrow button beside
+     the bubble, shown only on hover-capable fine-pointer devices (mouse).
+     Touch devices never see it — swipe-to-reply is their gesture. */
+  .msg .reply-btn,.msg .menu-btn{display:none;}
+  @media (hover:hover) and (pointer:fine){
+    .msg .reply-btn,.msg .menu-btn{display:flex;align-items:center;justify-content:center;
+      position:absolute;top:50%;transform:translateY(-50%);
+      width:28px;height:28px;border-radius:50%;padding:0;cursor:pointer;
+      background:var(--card);border:1px solid var(--line);color:var(--green-dark);
+      box-shadow:0 2px 6px var(--shadow);opacity:0;pointer-events:none;
+      transition:opacity .15s ease;}
+    .msg.me .reply-btn{left:-36px;}
+    .msg.them .reply-btn{right:-36px;}
+    /* Menu (⋯) button just beyond the reply button. */
+    .msg.me .menu-btn{left:-70px;}
+    .msg.them .menu-btn{right:-70px;}
+    /* Blocked bubbles have no reply button, so the menu button takes
+       its place next to the bubble. */
+    .msg.me.blocked .menu-btn{left:-36px;}
+    /* Invisible bridge across the gap so hover isn't lost on the way
+       from the bubble to the button. */
+    .msg .reply-btn::after,.msg .menu-btn::after{content:'';position:absolute;top:0;bottom:0;width:10px;}
+    .msg.me .reply-btn::after,.msg.me .menu-btn::after{left:100%;}
+    .msg.them .reply-btn::after,.msg.them .menu-btn::after{right:100%;}
+    .msg:hover .reply-btn,.msg .reply-btn:focus-visible,
+    .msg:hover .menu-btn,.msg .menu-btn:focus-visible{opacity:1;pointer-events:auto;}
+    .msg .reply-btn:hover,.msg .menu-btn:hover{background:var(--green-soft);}
+    .msg .reply-btn svg,.msg .menu-btn svg{width:15px;height:15px;display:block;}
+  }
+  /* Reply preview above the composer */
+  .reply-bar{display:flex;align-items:center;gap:10px;background:var(--card);
+    border:1.5px solid var(--line);border-left:4px solid var(--green);
+    border-radius:12px;padding:8px 8px 8px 12px;margin-top:8px;}
+  .reply-bar .rtext{flex:1;min-width:0;font-size:13.5px;line-height:1.4;}
+  .reply-bar .rwho{display:block;font-weight:700;color:var(--green-dark);font-size:12.5px;}
+  .reply-bar .rsnip{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .reply-bar .rx{flex:0 0 auto;border:none;background:var(--green-soft);color:var(--green-dark);
+    width:30px;height:30px;border-radius:50%;font-size:15px;font-weight:700;cursor:pointer;}
+  .sys{align-self:center;color:var(--muted);font-size:13px;text-align:center;padding:4px 10px;line-height:1.5;}
+  .sys.warn{color:var(--warn-ink);background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:10px;}
+  .sys.left{color:var(--danger);font-weight:600;font-size:14px;}
+  /* In-chat cards (stay-in-touch prompt, chat-over) */
+  .inline-card{align-self:center;width:min(100%,380px);background:var(--card);border:1px solid var(--line);
+    border-radius:18px;padding:16px;margin:6px 0;box-shadow:0 2px 10px var(--shadow);text-align:center;}
+  .inline-card h3{font-size:16px;font-weight:800;margin-bottom:12px;}
+  .inline-card .row{display:flex;gap:8px;}
+  .inline-card .row .btn{flex:1;padding:12px 8px;font-size:14.5px;}
+  /* Stay-in-touch prompt: compact, like the reference — narrower than
+     the chat column, small title, small pill buttons side by side. */
+  .inline-card.stay-card{width:min(86%,300px);padding:12px 14px;border-radius:16px;}
+  .inline-card.stay-card h3{font-size:14.5px;margin-bottom:9px;}
+  .inline-card.stay-card .row .btn{padding:8px 6px;font-size:13.5px;}
+  .typing{align-self:flex-start;color:var(--muted);font-size:13px;font-style:italic;padding:2px 6px;}
+  .banner{background:var(--card);border:1.5px solid var(--green);border-radius:14px;padding:14px;margin-bottom:10px;}
+  .banner p{font-size:14.5px;line-height:1.5;margin-bottom:10px;}
+  .banner .row{display:flex;gap:8px;}
+  .banner .row .btn{flex:1;padding:11px;font-size:14.5px;}
+  /* Composer bar: dark Next pill | message input | round send button,
+     all inside one white rounded bar pinned above the keyboard. */
+  .composer{display:flex;gap:6px;align-items:center;background:var(--card);
+    border:1.5px solid var(--line);border-radius:28px;padding:5px;margin-top:8px;}
+  .composer:focus-within{border-color:var(--green);}
+  .nextbtn{flex:0 0 auto;height:46px;padding:0 20px;border:none;border-radius:999px;
+    background:var(--ink);color:var(--bg);font-size:15px;font-weight:700;cursor:pointer;}
+  .nextbtn:disabled{opacity:.45;cursor:not-allowed;}
+  .composer textarea{flex:1;border:none;padding:11px 8px;min-width:0;color:var(--ink);
+    font-size:15.5px;font-family:inherit;resize:none;max-height:110px;background:transparent;}
+  .composer textarea:focus{outline:none;}
+  .composer textarea:disabled{color:var(--muted);}
+  .sendbtn{flex:0 0 auto;width:46px;height:46px;border-radius:50%;border:none;background:var(--green);
+    color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;}
+  /* Inline SVG paper plane (the old text-arrow glyph rendered
+     off-center and thin in phone fonts). currentColor keeps it white
+     on the green button in both day and night mode. The slight
+     translateX compensates for the plane's visual weight so it looks
+     optically centered in the circle. */
+  .sendbtn svg{width:21px;height:21px;display:block;transform:translateX(1.5px);}
+  .sendbtn:disabled{opacity:.45;cursor:not-allowed;}
+
+  .spinner{width:46px;height:46px;border-radius:50%;border:4px solid var(--green-soft);
+    border-top-color:var(--green);margin:26px auto 16px;animation:spin 0.9s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .center{text-align:center;}
+  .center .lead{margin-bottom:18px;}
+
+  /* Footer is plain in-flow content below .wrap — never fixed/absolute,
+     never overlapping. Hidden only while the chat screen is open. */
+  footer{flex:0 0 auto;max-width:560px;margin:0 auto;width:100%;padding:14px 20px 24px;
+    color:var(--muted);font-size:12.5px;line-height:1.6;text-align:center;}
+  footer a{color:var(--green-dark);font-weight:600;text-decoration:none;}
+  footer .footer-safety{max-width:420px;margin:0 auto;}
+  footer .nowrap{white-space:nowrap;}
+  footer .footer-links{margin-top:2px;font-size:13px;}
+  footer .footer-about{margin-top:2px;font-size:13px;}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);
+    color:var(--bg);padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;
+    box-shadow:0 6px 20px rgba(0,0,0,.2);z-index:50;max-width:90vw;text-align:center;}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(16,32,25,.45);display:flex;
+    align-items:center;justify-content:center;padding:20px;z-index:60;}
+  .modal{background:var(--card);border-radius:var(--radius);padding:20px;width:100%;max-width:400px;}
+  .modal h3{font-size:17px;margin-bottom:8px;}
+  .modal p{font-size:14px;color:var(--muted);line-height:1.55;margin-bottom:14px;}
+  .modal input{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;
+    font-size:15px;margin-bottom:14px;background:var(--card);color:var(--ink);}
+  .modal input:focus{outline:none;border-color:var(--green);}
+  .modal .row{display:flex;gap:8px;}
+  .modal .row .btn{flex:1;padding:12px;font-size:14.5px;}
+
+  /* Saved chats (this browser only — localStorage, never the server) */
+  .saved-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+    border:none;background:none;cursor:pointer;color:var(--ink);font-family:inherit;
+    padding:13px 2px;border-bottom:1px solid var(--line);}
+  .saved-item:last-child{border-bottom:none;}
+  .saved-item .meta{flex:1;min-width:0;}
+  .saved-item .when{font-weight:700;font-size:14.5px;}
+  .saved-item .preview{color:var(--muted);font-size:13px;margin-top:2px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .saved-item .chev{color:var(--muted);font-size:20px;flex:0 0 auto;}
+  .saved-transcript{display:flex;flex-direction:column;gap:8px;}
+  .saved-transcript .msg{cursor:default;user-select:text;-webkit-user-select:text;}
+
+  /* Help Center: header card with the green/red circles, quick chips,
+     FAQ accordion, and the write-to-us form. Theme-aware via the same
+     variables as the rest of the site. */
+  .help-head{text-align:center;padding:20px 18px 16px;}
+  .help-circles{display:flex;justify-content:center;margin-bottom:10px;}
+  .help-circles .cc{width:30px;height:30px;border-radius:50%;border:2px solid var(--card);}
+  .help-circles .cc.green{background:#0fa47a;}
+  .help-circles .cc.red{background:#f4536a;margin-left:-11px;}
+  .help-head h1{font-size:24px;font-weight:800;letter-spacing:-.02em;}
+  .help-head p{color:var(--muted);font-size:14px;line-height:1.55;margin-top:5px;}
+  .help-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;}
+  .help-chip{border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:999px;padding:8px 15px;font-size:13.5px;font-weight:700;cursor:pointer;
+    font-family:inherit;}
+  .help-chip:hover{border-color:var(--green);color:var(--green-dark);}
+  .faq-item{border:1.5px solid var(--line);background:var(--card);border-radius:14px;
+    margin-bottom:9px;overflow:hidden;}
+  .faq-item summary{cursor:pointer;list-style:none;display:flex;align-items:center;
+    gap:10px;padding:14px 16px;font-size:14.5px;font-weight:700;}
+  .faq-item summary::-webkit-details-marker{display:none;}
+  .faq-item summary .plus{margin-left:auto;color:var(--green-dark);font-size:19px;
+    font-weight:700;flex:0 0 auto;transition:transform .15s ease;}
+  .faq-item[open] summary .plus{transform:rotate(45deg);}
+  .faq-item .faq-a{padding:0 16px 15px;color:var(--doc-ink);font-size:14.5px;line-height:1.6;}
+  .help-field{margin-bottom:14px;}
+  .help-field label{display:block;font-size:14px;font-weight:700;margin-bottom:7px;}
+  .help-field label .opt{color:var(--muted);font-weight:600;}
+  .help-field input,.help-field textarea{width:100%;
+    border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:15px;
+    font-family:inherit;background:var(--card);color:var(--ink);}
+  .help-field textarea{resize:vertical;min-height:110px;}
+  .help-field input:focus,.help-field textarea:focus{
+    outline:none;border-color:var(--green);}
+  .help-count{text-align:right;color:var(--muted);font-size:12px;margin-top:4px;}
+  .help-status{font-size:14px;line-height:1.55;margin-top:10px;}
+  .help-status.ok{color:var(--green-dark);font-weight:700;}
+  .help-status.err{color:var(--danger);font-weight:600;}
+
+  /* Ban / suspension page (shown instead of the site while banned) */
+  .ban-wrap{text-align:center;padding-top:8px;}
+  .ban-circles{display:flex;align-items:center;justify-content:center;gap:26px;margin:14px 0 10px;}
+  .ban-circles .circle{width:54px;height:54px;border-radius:50%;}
+  .ban-circles .circle.green{background:var(--green);}
+  .ban-circles .circle.red{background:#e5484d;}
+  .ban-circles .dash{width:0;height:54px;border-left:2px dashed var(--muted);transform:rotate(18deg);}
+  .ban-brand{color:var(--muted);font-weight:700;font-size:14px;margin-bottom:8px;}
+  .ban-title{font-size:27px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px;}
+  .ban-sub{color:var(--muted);font-size:15.5px;line-height:1.55;max-width:420px;margin:0 auto 16px;}
+  .ban-reason{text-align:left;background:var(--warn-bg);border:1px solid var(--warn-line);
+    border-radius:var(--radius);padding:16px;margin-bottom:14px;}
+  .ban-reason .label{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--muted);margin-bottom:6px;}
+  .ban-reason .reason-title{font-size:17px;font-weight:800;color:var(--danger);margin-bottom:6px;}
+  .ban-reason p{font-size:14.5px;line-height:1.55;}
+  .ban-reason .words{margin-top:10px;}
+  .ban-reason mark{background:#f7e017;color:#14201b;padding:1px 7px;border-radius:5px;
+    font-weight:700;margin-right:5px;display:inline-block;margin-bottom:4px;}
+  .ban-reason .warn-next{margin-top:10px;color:var(--danger);font-weight:600;}
+  .countdown{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;}
+  .countdown .cell{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 4px;}
+  .countdown .num{font-size:26px;font-weight:800;letter-spacing:.02em;}
+  .countdown .unit{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--muted);margin-top:2px;}
+  .ban-opens{color:var(--muted);font-size:14.5px;margin-bottom:14px;}
+  .ban-opens strong{color:var(--ink);}
+  .ban-id-box{border:1.5px dashed var(--line);border-radius:var(--radius);padding:14px;margin-bottom:14px;}
+  .ban-id-box .label{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--muted);}
+  .ban-id-box .ban-id{font-size:24px;font-weight:800;letter-spacing:.06em;margin:4px 0;}
+  .ban-id-box p{color:var(--muted);font-size:13px;line-height:1.5;}
+  .ban-appeal{text-align:left;margin-top:14px;}
+  .ban-appeal textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;
+    padding:12px;font-size:15px;font-family:inherit;resize:vertical;min-height:84px;
+    background:var(--card);color:var(--ink);margin-bottom:10px;}
+  .ban-appeal textarea:focus{outline:none;border-color:var(--green);}
+  .ban-status{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;margin-top:14px;font-size:14.5px;line-height:1.55;}
+  .ban-status .btn{margin-top:12px;}
+
+  /* Standalone doc pages: theme toggle sits at the right of the header. */
+  header.top .theme-toggle{margin-left:auto;}
+  header.top .backbtn{text-decoration:none;line-height:1;}
+  .doc a{color:var(--green-dark);font-weight:600;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="backbtn" href="/" aria-label="Back to home">&#8249;</a>
+    <div class="pagetitle">Helps</div>
+    <button class="theme-toggle" id="btn-theme" type="button" aria-label="Toggle day / night mode">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+    <div class="card help-head">
+      <div class="help-circles" aria-hidden="true"><span class="cc green"></span><span class="cc red"></span></div>
+      <h1>Help Center</h1>
+      <p>Answers to common questions, and a quick way to reach us.</p>
+      <div class="help-chips">
+        <button class="help-chip" type="button" data-help-chip="faq">Common questions</button>
+        <button class="help-chip" type="button" data-help-chip="contact">Contact us</button>
+      </div>
+    </div>
+
+    <div class="section-title" id="help-faq-title">Common questions</div>
+    <div id="help-faq">
+      <details class="faq-item"><summary>How does Nawabian Strangers work?<span class="plus">+</span></summary>
+        <p class="faq-a">Tap Start chatting, agree to the rules, and you are paired with one random stranger for a private text chat. Tap Next any time to leave and meet someone new, or end the chat from the ⋮ menu. There are no accounts or profiles.</p></details>
+      <details class="faq-item"><summary>Only Nawabian or Worldwide — what is the difference?<span class="plus">+</span></summary>
+        <p class="faq-a">Only Nawabian matches you with people who also chose the Nawabian community pool. Worldwide matches you with anyone, anywhere. The two pools never mix. Choosing Only Nawabian is self-declared — we do not verify who is really a Nawabian, so use the same care as with any stranger.</p></details>
+      <details class="faq-item"><summary>Is Nawabian Strangers a dating site?<span class="plus">+</span></summary>
+        <p class="faq-a">No. It is an anonymous text chat for conversation. Sexual content is against the rules, and sharing contact details is blocked.</p></details>
+      <details class="faq-item"><summary>Is it free? Do I need an account?<span class="plus">+</span></summary>
+        <p class="faq-a">Yes, it is free, and no account, name, email or photo is needed. Your browser keeps a random anonymous ID so features like friends, blocks and suspensions can work.</p></details>
+      <details class="faq-item"><summary>Are my chats saved?<span class="plus">+</span></summary>
+        <p class="faq-a">No. Chats are deleted when they end (kept in server memory for up to 30 minutes only so you can still report or block). The only exceptions are a chat someone reports and messages with sexual or abusive language, which are flagged and saved so our team can review them — including messages that were deleted and the original wording of edited ones. A chat you save yourself stays only in your own browser.</p></details>
+      <details class="faq-item"><summary>Can I save a chat?<span class="plus">+</span></summary>
+        <p class="faq-a">Yes — during a chat, open the ⋮ menu and tap “Save chat on this phone”. The saved copy keeps updating until the chat ends, so the whole conversation is saved, only in your browser and never on our server. Find saved chats under the bookmark icon on the home page, and delete them any time.</p></details>
+      <details class="faq-item"><summary>Can anyone read my chat?<span class="plus">+</span></summary>
+        <p class="faq-a">Only you and the person you are chatting with see it live. Our team can only see a chat if it is reported, or the flagged messages if sexual or abusive language is detected. Clean, unreported chats are never read or stored.</p></details>
+      <details class="faq-item"><summary>If chats are not saved, how is a report checked?<span class="plus">+</span></summary>
+        <p class="faq-a">When you tap Report, a copy of that one chat is saved at that moment and sent to our team, including any deleted messages and the original wording of edited ones. Reporting does not ban anyone automatically and does not end the chat — the team reviews the transcript and decides, and the other person is not told. You can also report for a short time after they leave.</p></details>
+      <details class="faq-item"><summary>How do suspensions and bans work?<span class="plus">+</span></summary>
+        <p class="faq-a">Sexual or abusive language is flagged automatically and escalates: 3 violations suspend you for 1 hour, another 3 suspend you for 12 hours, and one more violation after that permanently bans you. Our team can also suspend (1 hour to 30 days) or ban after reviewing a report. Suspensions cannot be appealed; a permanent ban can be appealed once from the ban page. Punishment applies to your browser only, never to your whole connection or WiFi.</p></details>
+      <details class="faq-item"><summary>How do I report or block someone?<span class="plus">+</span></summary>
+        <p class="faq-a">Open the ⋮ menu in the chat. Report sends the chat to our team for review; the chat continues and they are not told, so use End chat or Next if you want to leave. Block ends the chat and makes sure you are never matched with that person again; they are not told. Both Report and Block stay available for a short time after the other person leaves. Blocking does not punish them — use Report for rule-breaking.</p></details>
+      <details class="faq-item"><summary>I ended a chat by mistake. Can I go back?<span class="plus">+</span></summary>
+        <p class="faq-a">No — once a chat ends, it is gone and the stranger cannot be found again, unless you had already agreed to stay in touch as friends. If your browser or app only went to the background briefly, the chat is held for up to a minute and resumes when you return.</p></details>
+      <details class="faq-item"><summary>How do I keep in touch with a stranger?<span class="plus">+</span></summary>
+        <p class="faq-a">After you have both sent at least 15 messages, a “Stay in touch” card appears. If you both agree, you are saved as anonymous friends on the home page and can invite each other to chat again. It is always mutual, and your real identity is never revealed. A reconnect code can restore a friend if you clear your browser data. Removing a friend ends the friendship for both of you.</p></details>
+      <details class="faq-item"><summary>Someone is sharing their phone number or name. What can I do?<span class="plus">+</span></summary>
+        <p class="faq-a">Links, phone numbers and email addresses are blocked automatically and never delivered. If someone tries to move the chat elsewhere or shares personal details in words, do not follow them — report or block them from the ⋮ menu, or tap Next.</p></details>
+      <details class="faq-item"><summary>Why was my message not sent?<span class="plus">+</span></summary>
+        <p class="faq-a">Messages containing a link, phone number or email address are blocked to keep everyone anonymous, and your bubble is marked “Not sent”. Blocked attempts do not count as violations. Rephrase without the contact detail and send again.</p></details>
+      <details class="faq-item"><summary>Can I edit or delete a message?<span class="plus">+</span></summary>
+        <p class="faq-a">Yes. Tap a message to see its time, double-tap for a ❤️, or long-press it (on a computer, hover and tap the ⋯ button) for reactions, Reply, Copy, Edit and Delete. You can edit your own messages within 5 minutes of sending them (after that, the Edit option disappears) — the other person sees the new text with an “Edited” label, never the original. Delete lets you select one or more messages: “Delete for you” removes them only from your view on this browser, while “Delete for everyone” (your own messages only) removes them for both of you completely, with nothing left behind. One exception: if a chat is reported, the copy our team reviews includes deleted messages and pre-edit originals, and abusive language counts as a violation when it is sent or edited in, even if you delete it afterwards.</p></details>
+      <details class="faq-item"><summary>Can I talk about religion or politics?<span class="plus">+</span></summary>
+        <p class="faq-a">You can discuss any topic respectfully. Harassment, threats, bullying and hate of any kind are against the rules, whatever the topic. If a conversation makes you uncomfortable, tap Next or block the person.</p></details>
+      <details class="faq-item"><summary>Why am I suspended or banned?<span class="plus">+</span></summary>
+        <p class="faq-a">The page you see explains the reason and, for automatic punishment, the words that broke the rules. A suspension shows a countdown and reopens by itself; it cannot be appealed. A permanent ban shows a Ban ID and an appeal form you can use once. If you think it was a mistake, appeal the ban, or write to us below.</p></details>
+      <details class="faq-item"><summary>Is there an app?<span class="plus">+</span></summary>
+        <p class="faq-a">No app is needed — the site works in your phone or computer browser. You can add it to your home screen from your browser menu for quick access.</p></details>
+      <details class="faq-item"><summary>Staying safe<span class="plus">+</span></summary>
+        <p class="faq-a">Never share your name, address, phone number, photos or money with a stranger, and never move to another app because someone asks. Leave any chat that makes you uncomfortable. If you are feeling low or unsafe, talk to Kaan Pete Roi on 09612-119911 (free and confidential), or call 999 in an emergency.</p></details>
+    </div>
+
+    <div class="section-title" id="help-write-title">Write to us</div>
+    <div class="card">
+      <p class="note" style="margin-top:0">Any problem, complaint or suggestion —
+        write to us here. For rule-breaking in a chat, the Report button inside
+        the chat is faster and saves the chat for us; a chat that has ended is
+        already deleted, so describe what happened.</p>
+      <div class="help-field">
+        <label for="help-when">When did it happen? <span class="opt">(optional)</span></label>
+        <input id="help-when" type="text" maxlength="100" placeholder="For example: today around 9 pm">
+      </div>
+      <div class="help-field">
+        <label for="help-description">What happened?</label>
+        <textarea id="help-description" maxlength="1000"
+          placeholder="Describe what happened. Do not include your password or other private details."></textarea>
+        <div class="help-count"><span id="help-count">0</span> / 1000</div>
+      </div>
+      <div class="help-field">
+        <label for="help-email">Your email <span class="opt">(optional, but without it we cannot reply to you)</span></label>
+        <input id="help-email" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <button class="btn" id="btn-help-send" type="button">Send</button>
+      <p class="note" style="margin:10px 0 0">We only use what you write here to answer you.
+        See the <a href="/privacy">Privacy Policy</a>.</p>
+      <p class="help-status hidden" id="help-status"></p>
+    </div>
+</div>
+
+<footer id="site-footer">
+  <p class="footer-safety">Feeling low or unsafe? Talk to <strong>Kaan Pete Roi</strong> — free,<br>
+    confidential: <a class="nowrap" href="tel:+8809612119911">09612-119911</a>
+    Emergency: <a class="nowrap" href="tel:999">999</a></p>
+  <p class="footer-links"><a href="/terms">Terms</a> ·
+    <a href="/privacy">Privacy Policy</a> ·
+    <a href="/helps">Helps</a></p>
+  <p class="footer-about"><a href="/about">About Us</a></p>
+</footer>
+<script>
+'use strict';
+// Respect the day/night choice saved on the home page (ns_theme).
+if (localStorage.getItem('ns_theme') === 'dark') {
+  document.documentElement.setAttribute('data-theme', 'dark');
+}
+document.getElementById('btn-theme').onclick = () => {
+  const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+  if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+  else document.documentElement.removeAttribute('data-theme');
+  localStorage.setItem('ns_theme', dark ? 'dark' : 'light');
+};
+</script>
+<script>
+'use strict';
+// Help Center standalone: FAQ chips scroll, write-to-us form POSTs to
+// the backend /help endpoint (same payload as before, when this was an
+// in-page view). Submissions are stored server-side for admin review;
+// the optional email is used only to reply.
+const $ = (id) => document.getElementById(id);
+function getClientId() {
+  let id = localStorage.getItem('ns_client_id');
+  if (!id) {
+    id = (crypto.randomUUID ? crypto.randomUUID()
+      : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2));
+    localStorage.setItem('ns_client_id', id);
+  }
+  return id;
+}
+document.querySelectorAll('[data-help-chip]').forEach((b) => {
+  b.onclick = () => {
+    const target = b.dataset.helpChip === 'faq' ? 'help-faq-title' : 'help-write-title';
+    $(target).scrollIntoView({ behavior: 'smooth' });
+  };
+});
+$('help-description').addEventListener('input', (e) => {
+  $('help-count').textContent = String(e.target.value.length);
+});
+$('btn-help-send').onclick = async () => {
+  const status = $('help-status');
+  const description = $('help-description').value.trim();
+  const email = $('help-email').value.trim();
+  status.classList.remove('hidden', 'ok', 'err');
+  if (!description) {
+    status.classList.add('err');
+    status.textContent = 'Please describe what happened first.';
+    return;
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    status.classList.add('err');
+    status.textContent = 'That email address does not look right — check it or leave it empty.';
+    return;
+  }
+  $('btn-help-send').disabled = true;
+  try {
+    const res = await fetch('https://nawabian-strangers-server.onrender.com/help', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        clientId: getClientId(),
+        type: 'contact',
+        when: $('help-when').value.trim(),
+        description,
+        email,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      status.classList.add('ok');
+      status.textContent = 'Thank you — your message was sent. Our team will look at it soon.';
+      $('help-description').value = '';
+      $('help-count').textContent = '0';
+      $('help-when').value = '';
+    } else if (res.status === 429) {
+      status.classList.add('err');
+      status.textContent = 'You have sent several messages already. Please try again later.';
+    } else {
+      status.classList.add('err');
+      status.textContent = 'Could not send your message. Please try again.';
+    }
+  } catch {
+    status.classList.add('err');
+    status.textContent =
+      'Could not reach the server (it may be waking up). Please try again in a minute.';
+  } finally {
+    $('btn-help-send').disabled = false;
+  }
+};
+</script>
+</body>
+</html>
