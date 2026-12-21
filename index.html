@@ -163,6 +163,33 @@
   .announcement-banner{background:var(--green-soft);border:1.5px solid var(--green);
     color:var(--green-dark);border-radius:14px;padding:13px 16px;font-size:15px;
     font-weight:700;line-height:1.5;margin-bottom:14px;white-space:pre-wrap;word-break:break-word;}
+  /* Homepage sponsored ad (admin Site controls), layout per owner's
+     reference: light rounded card, small square image left, small
+     semibold gray "Sponsored", bold dark title over two lines
+     (title + subtitle), pill outline button right. Same sans as the
+     rest of the site; theme variables keep night mode readable. */
+  .ad-card{display:flex;align-items:center;gap:14px;background:var(--card);
+    border:1px solid var(--line);border-radius:18px;padding:14px 16px;
+    margin-bottom:14px;text-decoration:none;color:var(--ink);
+    font-family:inherit;}
+  .ad-card:hover{border-color:var(--green);}
+  .ad-img{width:64px;height:64px;border-radius:12px;object-fit:contain;
+    flex:0 0 auto;background:var(--green-soft);}
+  .ad-circles{display:flex;align-items:center;justify-content:center;
+    width:64px;height:64px;border-radius:12px;background:var(--green-soft);flex:0 0 auto;}
+  .ad-circles .cc{width:28px;height:28px;border-radius:50%;}
+  .ad-circles .cc.green{background:#0e7a5f;}
+  .ad-circles .cc.red{background:#ef4444;margin-left:-12px;opacity:.92;}
+  .ad-meta{flex:1 1 auto;min-width:0;}
+  .ad-sponsored{display:block;font-size:13px;font-weight:600;
+    color:var(--muted);line-height:1.35;margin-bottom:2px;}
+  .ad-title{display:block;font-size:17px;font-weight:700;line-height:1.35;
+    color:var(--ink);overflow-wrap:anywhere;}
+  .ad-subtitle{display:block;font-size:17px;font-weight:700;line-height:1.35;
+    color:var(--ink);overflow-wrap:anywhere;}
+  .ad-btn{flex:0 0 auto;border:1.5px solid var(--line);background:var(--card);
+    color:var(--green-dark);border-radius:999px;padding:9px 18px;
+    font-size:14.5px;font-weight:700;white-space:nowrap;}
   .maintenance-wrap{text-align:center;padding:48px 10px;}
   .maintenance-wrap h1{font-size:26px;margin:14px 0 10px;letter-spacing:-.02em;}
   .maintenance-wrap p{color:var(--muted);font-size:15.5px;line-height:1.6;max-width:420px;margin:0 auto;white-space:pre-wrap;}
@@ -659,6 +686,17 @@
       <button class="btn small secondary hidden" id="btn-install" type="button" style="display:block;margin:12px auto 0">Install app</button>
     </div>
 
+    <a class="ad-card hidden" id="home-ad" target="_blank" rel="noopener noreferrer">
+      <img class="ad-img hidden" id="home-ad-img" alt="" loading="lazy">
+      <span class="ad-circles" id="home-ad-circles" aria-hidden="true"><span class="cc green"></span><span class="cc red"></span></span>
+      <span class="ad-meta">
+        <span class="ad-sponsored">Sponsored</span>
+        <span class="ad-title" id="home-ad-title"></span>
+        <span class="ad-subtitle" id="home-ad-subtitle"></span>
+      </span>
+      <span class="ad-btn" id="home-ad-btn"></span>
+    </a>
+
     <div class="card" id="friends-card">
       <div class="section-title">Your friends</div>
       <div id="friends-list"></div>
@@ -900,7 +938,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-21-rules-note-remove';
+const FRONTEND_VERSION = '2026-12-21-homepage-ad';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -1187,6 +1225,35 @@ function applySiteSettings(settings) {
     banner.classList.remove('hidden');
   } else {
     banner.classList.add('hidden');
+  }
+  // Homepage sponsored ad: only http/https links render (the server
+  // already validates; this guards a hand-crafted settings payload).
+  const ad = settings.ad || {};
+  const adCard = $('home-ad');
+  const adUrlOk = (u) => typeof u === 'string' && /^https?:\/\//i.test(u);
+  if (ad.enabled && ad.title && adUrlOk(ad.linkUrl)) {
+    adCard.href = ad.linkUrl;
+    $('home-ad-title').textContent = ad.title;
+    $('home-ad-subtitle').textContent = ad.subtitle || '';
+    $('home-ad-subtitle').classList.toggle('hidden', !ad.subtitle);
+    $('home-ad-btn').textContent = ad.buttonText || 'Visit';
+    const adImg = $('home-ad-img');
+    const adCircles = $('home-ad-circles');
+    if (adUrlOk(ad.imageUrl)) {
+      adImg.onerror = () => {
+        adImg.classList.add('hidden');
+        adCircles.classList.remove('hidden');
+      };
+      if (adImg.getAttribute('src') !== ad.imageUrl) adImg.src = ad.imageUrl;
+      adImg.classList.remove('hidden');
+      adCircles.classList.add('hidden');
+    } else {
+      adImg.classList.add('hidden');
+      adCircles.classList.remove('hidden');
+    }
+    adCard.classList.remove('hidden');
+  } else {
+    adCard.classList.add('hidden');
   }
   if (typeof settings.stayThreshold === 'number' && settings.stayThreshold >= 1) {
     STAY_CARD_MIN_EACH = settings.stayThreshold;
