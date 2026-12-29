@@ -543,6 +543,35 @@
      composer always stays above the keyboard (visualViewport). */
   #game-slot{flex:0 1 auto;min-height:0;overflow-y:auto;
     overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+
+  .guti-wrap{position:relative;width:min(100%,380px);aspect-ratio:4/5;margin:0 auto;
+    background:#f3e2c2;border:2px solid #8a6d3b;border-radius:12px;touch-action:manipulation;}
+  .guti-lines{position:absolute;inset:0;width:100%;height:100%;}
+  .guti-lines line{stroke:#6b4f2a;stroke-width:.55;}
+  .guti-point{position:absolute;width:11%;aspect-ratio:1;transform:translate(-50%,-50%);
+    border:none;background:transparent;border-radius:50%;cursor:pointer;padding:0;
+    display:flex;align-items:center;justify-content:center;}
+  .guti-point::after{content:'';width:7px;height:7px;border-radius:50%;background:#6b4f2a;}
+  .guti-bead{position:absolute;inset:8%;border-radius:50%;z-index:1;
+    box-shadow:inset -3px -4px 6px rgba(0,0,0,.35),inset 3px 4px 6px rgba(255,255,255,.5),0 2px 3px rgba(0,0,0,.3);}
+  .guti-bead.red{background:#e11d48;} .guti-bead.blue{background:#2563eb;}
+  .guti-point.pickable .guti-bead{outline:3px solid rgba(14,122,95,.55);outline-offset:1px;}
+  .guti-point.selected .guti-bead{outline:3px solid var(--green);outline-offset:2px;}
+  .guti-point.dest::before{content:'';position:absolute;width:46%;aspect-ratio:1;border-radius:50%;
+    background:rgba(14,122,95,.45);border:2px solid var(--green);z-index:2;}
+  .chess-board{display:grid;grid-template-columns:repeat(8,1fr);width:min(100%,400px);
+    aspect-ratio:1;margin:0 auto;border:3px solid #6b4f2a;border-radius:8px;overflow:hidden;}
+  .chess-sq{border:none;padding:0;cursor:pointer;position:relative;aspect-ratio:1;
+    display:flex;align-items:center;justify-content:center;font-family:inherit;}
+  .chess-sq.light{background:#f0d9b5;} .chess-sq.dark{background:#b58863;}
+  .chess-sq.last{box-shadow:inset 0 0 0 100px rgba(250,204,21,.45);}
+  .chess-sq.selected{box-shadow:inset 0 0 0 4px var(--green);}
+  .chess-sq.dest::after{content:'';position:absolute;width:30%;aspect-ratio:1;border-radius:50%;
+    background:rgba(14,122,95,.55);}
+  .chess-sq.dest-capture{box-shadow:inset 0 0 0 4px #e11d48;}
+  .chess-piece{font-size:clamp(24px,8.5vw,40px);line-height:1;pointer-events:none;}
+  .chess-piece.white{color:#fff;text-shadow:0 0 2px #000,0 2px 2px rgba(0,0,0,.6);}
+  .chess-piece.black{color:#111;text-shadow:0 1px 1px rgba(255,255,255,.35);}
   /* Ludo board (classic board style, owner's reference): blue TL,
      red TR, yellow BL, green BR yards, white inner boxes, solid
      home lanes, star safe squares, arrows, pawn tokens. */
@@ -1074,7 +1103,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-29-ludo-sound-fixes';
+const FRONTEND_VERSION = '2026-12-29-guti-chess';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -2140,8 +2169,8 @@ function handle(msg) {
       toast('The stranger declined the ' + msg.name + ' game.');
       break;
     case 'game_rematch_invite_received':
-      showBanner('🎮 The stranger wants a Ludo rematch. ' +
-        'Your points carry into the new match.', [
+      showBanner('🎮 The stranger wants a ' + (msg.name || 'game') + ' rematch.' +
+        (msg.game === 'ludo' ? ' Your points carry into the new match.' : ''), [
         { label: 'Accept', primary: true,
           fn: () => { send({ type: 'game_rematch_response', accept: true }); clearBanner(); } },
         { label: 'Decline',
@@ -3544,13 +3573,18 @@ const GAME_RULES = {
   tictactoe: 'Rules: take turns placing your mark in an empty square. ' +
     'The first to get 3 of their marks in a row — across, down or ' +
     'diagonally — wins. If all 9 squares fill with no line, it is a draw.',
+  guti16: 'Rules: tap one of your beads, then tap a highlighted point to move ' +
+    'along a line. Jump over a stranger bead into an empty point to capture it — ' +
+    'captures can chain. Capture all their beads, or leave them no move, to win.',
+  chess: 'Rules: tap a piece to see where it can move, then tap a highlighted ' +
+    'square. Checkmate wins; stalemate is a draw.',
   connect4: 'Rules: take turns dropping a disc into a column; it falls ' +
     'to the lowest empty slot. The first to connect 4 of their discs ' +
     'in a row — across, down or diagonally — wins.',
 };
 function clearGame() {
   gameState = null;
-  prevLudoTokens = null; prevLudoSeq = -1;
+  prevLudoTokens = null; prevLudoSeq = -1; boardGameSel = null; boardWinSoundKey='';
   const slot = $('game-slot');
   if (slot) slot.innerHTML = '';
 }
@@ -3641,19 +3675,42 @@ function ludoSetDiceFace(dice, value) {
   });
   if (!value) dice.textContent = '🎲';
 }
-function ludoAnimateDice(dice, finalValue) {
+// Dice animation must never show a "result" that then changes:
+// - On tap (finalValue null) it just keeps cycling while waiting
+//   for the server; it never settles on the previous roll's number.
+// - On the server roll it cycles faces that are never the final
+//   number, then lands on the server number exactly once and stops.
+// - A generation guard stops a stale interval overwriting the face.
+let ludoDiceAnimGen = 0;
+let ludoDicePendingSince = 0;
+function ludoAnimateDice(dice, finalValue, durationMs) {
+  const gen = ++ludoDiceAnimGen;
   dice.classList.remove('rolling');
   void dice.offsetWidth;
   dice.classList.add('rolling');
-  let n = 0;
+  const ticks = finalValue
+    ? Math.max(2, Math.min(8, Math.round((durationMs || 600) / 75)))
+    : 80; // pending: cycle up to ~6s waiting for the server
+  let prev = 0;
+  const cycleFace = () => {
+    let v = prev;
+    while (v === prev || v === finalValue) {
+      v = 1 + Math.floor(Math.random() * 6);
+    }
+    prev = v;
+    ludoSetDiceFace(dice, v);
+  };
+  cycleFace(); // synchronously, so the final face is never painted early
+  let n = 1;
   const iv = setInterval(() => {
+    if (gen !== ludoDiceAnimGen) { clearInterval(iv); return; }
     n++;
-    if (n >= 8) {
+    if (n >= ticks) {
       clearInterval(iv);
       ludoSetDiceFace(dice, finalValue);
       dice.classList.remove('rolling');
     } else {
-      ludoSetDiceFace(dice, 1 + Math.floor(Math.random() * 6));
+      cycleFace();
     }
   }, 75);
   ludoAnimTimers.push(iv);
@@ -3663,7 +3720,7 @@ function ludoPlayerChip(color, name, points) {
   chip.className = 'ludo-player';
   const man = document.createElement('span');
   man.className = 'man';
-  man.style.background = color === 'red' ? '#ed1c24' : '#e6b800';
+  man.style.background = ({red:'#ed1c24',yellow:'#e6b800',blue:'#2563eb',white:'#e5e7eb',black:'#111827'})[color] || '#888';
   man.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
     + '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5S20 17 20 21z"/></svg>';
   const label = document.createElement('span');
@@ -3936,13 +3993,16 @@ function renderLudo(panel, state) {
   dice.type = 'button';
   dice.className = 'ludo-dice';
   const value = state.ludo ? state.ludo.dice : null;
-  ludoSetDiceFace(dice, value);
   const canRoll = state.status === 'playing' && state.yourTurn
     && state.ludo && state.ludo.phase === 'roll';
   const ev0 = state.ludo && state.ludo.lastEvent;
   const isRollEvent = ev0 && ['roll', 'no_move', 'three_sixes'].includes(ev0.type);
   const freshRoll = isRollEvent && ev0.seq !== undefined
     && ev0.seq !== prevLudoSeq && prevLudoSeq !== -1 && value;
+  // On a fresh roll do NOT paint the final face first (it would show
+  // for a beat, then cycle away and come back = "number changed").
+  // The animation below paints a cycling face synchronously instead.
+  if (!freshRoll) ludoSetDiceFace(dice, value);
   // Dice stays faded for the opponent's WHOLE move: their roll
   // animation (incl. no-move / three-sixes, where the turn passes
   // back instantly) and every token hop/glide must finish before
@@ -3978,7 +4038,13 @@ function renderLudo(panel, state) {
   // changes). After a token move the event type is move/capture/etc,
   // so the dice never re-rolls by itself.
   if (freshRoll) {
-    ludoAnimateDice(dice, value);
+    // Own roll: the tap already started cycling, so only finish the
+    // remaining animation instead of restarting a second full roll.
+    const elapsed = ev0.by === 'you' && ludoDicePendingSince
+      ? Date.now() - ludoDicePendingSince : 0;
+    ludoDicePendingSince = 0;
+    ludoAnimateDice(dice, value,
+      ev0.by === 'you' ? Math.max(225, 675 - elapsed) : 600);
     if (ev0.by === 'partner'
         || Date.now() - ludoLastOwnDiceSoundAt > 1500) {
       ludoPlaySound('dice');
@@ -3993,13 +4059,171 @@ function renderLudo(panel, state) {
     dice.classList.add('faded');
     ludoLastOwnDiceSoundAt = Date.now();
     ludoPlaySound('dice');
-    ludoAnimateDice(dice, value);
+    // Pending cycle only: never settle on the previous roll's number
+    // while waiting for the server (that looked like a result, then
+    // changed to the real one on slower phones).
+    ludoDicePendingSince = Date.now();
+    ludoAnimateDice(dice, null);
     send({ type: 'game_roll' });
   };
   row.appendChild(dice);
   panel.appendChild(row);
   // No status text below the board/dice row (owner 2026-12-29):
   // points and the board already show what happened.
+}
+
+let boardGameSel = null;
+let boardGameSelKey = '';
+let boardWinSoundKey = '';
+function boardChip(color, name, points) { return ludoPlayerChip(color, name, points); }
+function renderGuti(panel, state) {
+  const yourColor = state.yourMark;
+  const partnerColor = yourColor === 'red' ? 'blue' : 'red';
+  const flip = yourColor === 'red'; // canonical red is top; own side bottom
+  const oppRow = document.createElement('div');
+  oppRow.className = 'ludo-player-row opponent';
+  oppRow.appendChild(boardChip(partnerColor, 'Stranger',
+    16 - (state.guti ? state.guti.counts.partner : 16)));
+  panel.appendChild(oppRow);
+  const legal = (state.guti && state.guti.legalMoves) || [];
+  const selKey = state.game + ':' + state.board.join(',') + ':' + state.yourTurn;
+  if (boardGameSelKey !== selKey && !legal.some((m) => m.from === boardGameSel)) {
+    // keep selection only while it can still move
+    if (!state.yourTurn) boardGameSel = null;
+  }
+  boardGameSelKey = selKey;
+  const dests = legal.filter((m) => m.from === boardGameSel);
+  const wrap = document.createElement('div');
+  wrap.className = 'guti-wrap';
+  const pts = state.guti.points;
+  const xy = pts.map(([x, y]) => {
+    let px = (x / 8) * 88 + 6;
+    let py = ((y + 3) / 10) * 92 + 4;
+    if (flip) py = 100 - py;
+    return [px, py];
+  });
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.classList.add('guti-lines');
+  state.guti.edges.forEach(([a, b]) => {
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', xy[a][0]); line.setAttribute('y1', xy[a][1]);
+    line.setAttribute('x2', xy[b][0]); line.setAttribute('y2', xy[b][1]);
+    svg.appendChild(line);
+  });
+  wrap.appendChild(svg);
+  state.board.forEach((v, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'guti-point';
+    btn.style.left = xy[i][0] + '%';
+    btn.style.top = xy[i][1] + '%';
+    if (v) {
+      const bead = document.createElement('span');
+      bead.className = 'guti-bead ' + v;
+      btn.appendChild(bead);
+    }
+    const isDest = dests.some((m) => m.to === i);
+    const canPick = state.yourTurn && legal.some((m) => m.from === i);
+    if (boardGameSel === i) btn.classList.add('selected');
+    if (isDest) btn.classList.add('dest');
+    if (canPick) btn.classList.add('pickable');
+    btn.disabled = !(canPick || isDest);
+    btn.setAttribute('aria-label', 'Point ' + (i + 1) + (v ? ' ' + v : ' empty'));
+    btn.addEventListener('pointerdown', blurComposerForGame);
+    btn.onclick = () => {
+      if (isDest) {
+        const mv = dests.find((m) => m.to === i);
+        ludoPlaySound(mv && mv.capture !== null && mv.capture !== undefined
+          ? 'capture' : 'hop');
+        boardGameSel = null;
+        send({ type: 'game_move', from: mv.from, to: mv.to });
+      } else if (canPick) {
+        boardGameSel = boardGameSel === i ? null : i;
+        renderGame(state);
+      }
+    };
+    wrap.appendChild(btn);
+  });
+  panel.appendChild(wrap);
+  const ownRow = document.createElement('div');
+  ownRow.className = 'ludo-player-row own';
+  ownRow.appendChild(boardChip(yourColor, 'You',
+    16 - (state.guti ? state.guti.counts.you : 16)));
+  panel.appendChild(ownRow);
+}
+const CHESS_GLYPH = { K:'♚', Q:'♛', R:'♜', B:'♝', N:'♞', P:'♟' };
+function renderChess(panel, state) {
+  const yourColor = state.yourMark; // white | black
+  const partnerColor = yourColor === 'white' ? 'black' : 'white';
+  const flip = yourColor === 'black'; // own pieces bottom
+  const oppRow = document.createElement('div');
+  oppRow.className = 'ludo-player-row opponent';
+  oppRow.appendChild(boardChip(partnerColor, 'Stranger',
+    state.chess ? state.chess.captured.partner : 0));
+  panel.appendChild(oppRow);
+  const legal = (state.chess && state.chess.legalMoves) || [];
+  if (!state.yourTurn) boardGameSel = null;
+  const dests = legal.filter((m) => m.from === boardGameSel);
+  const board = document.createElement('div');
+  board.className = 'chess-board';
+  const order = [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    order.push(flip ? (7 - r) * 8 + (7 - c) : r * 8 + c);
+  }
+  order.forEach((i) => {
+    const r = Math.floor(i / 8), c = i % 8;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chess-sq ' + (((r + c) % 2) ? 'dark' : 'light');
+    const piece = state.board[i];
+    if (piece) {
+      const span = document.createElement('span');
+      span.className = 'chess-piece ' + (piece[0] === 'w' ? 'white' : 'black');
+      span.textContent = CHESS_GLYPH[piece[1]];
+      btn.appendChild(span);
+    }
+    const destMoves = dests.filter((m) => m.to === i);
+    const canPick = state.yourTurn && legal.some((m) => m.from === i);
+    if (boardGameSel === i) btn.classList.add('selected');
+    if (destMoves.length) btn.classList.add(piece ? 'dest-capture' : 'dest');
+    if (state.lastMove && (state.lastMove.from === i || state.lastMove.to === i)) {
+      btn.classList.add('last');
+    }
+    btn.disabled = !(canPick || destMoves.length);
+    btn.setAttribute('aria-label', 'Square ' + 'abcdefgh'[c] + (8 - r)
+      + (piece ? ' ' + piece : ''));
+    btn.addEventListener('pointerdown', blurComposerForGame);
+    btn.onclick = () => {
+      if (destMoves.length) {
+        const doMove = (promotion) => {
+          ludoPlaySound(piece ? 'capture' : 'hop');
+          boardGameSel = null;
+          send({ type: 'game_move', from: destMoves[0].from, to: i,
+            promotion: promotion || undefined });
+        };
+        if (destMoves.some((m) => m.promotion)) {
+          showModal('Promote pawn to?', 'Choose a piece.', [
+            { label: '♛ Queen', primary: true, fn: () => doMove('Q') },
+            { label: '♜ Rook', fn: () => doMove('R') },
+            { label: '♝ Bishop', fn: () => doMove('B') },
+            { label: '♞ Knight', fn: () => doMove('N') },
+          ]);
+        } else doMove();
+      } else if (canPick) {
+        boardGameSel = boardGameSel === i ? null : i;
+        renderGame(state);
+      }
+    };
+    board.appendChild(btn);
+  });
+  panel.appendChild(board);
+  const ownRow = document.createElement('div');
+  ownRow.className = 'ludo-player-row own';
+  ownRow.appendChild(boardChip(yourColor, 'You',
+    state.chess ? state.chess.captured.you : 0));
+  panel.appendChild(ownRow);
 }
 
 function renderGame(state) {
@@ -4010,16 +4234,21 @@ function renderGame(state) {
   const panel = document.createElement('div');
   panel.className = 'game-panel';
   const isLudo = state.game === 'ludo';
+  const isBoard = state.game === 'guti16' || state.game === 'chess';
   const closeGameNow = () => { send({ type: 'game_close' }); clearGame(); };
-  if (isLudo) {
+  if (isLudo || isBoard) {
     // Heading top-centre, X top-right on the same line. X asks
     // Close game / Cancel. No Give up / Close buttons for Ludo.
     const heading = document.createElement('div');
     heading.className = 'ludo-heading';
     const title = document.createElement('div');
     title.className = 'game-title';
-    title.textContent = '🎮 Ludo — you are '
-      + (state.yourMark === 'red' ? '🔴 Red' : '🟡 Yellow');
+    title.textContent = state.game === 'guti16'
+      ? '🎮 16 Guti — you are ' + (state.yourMark === 'red' ? '🔴 Red' : '🔵 Blue')
+      : state.game === 'chess'
+        ? '🎮 Chess — you are ' + (state.yourMark === 'white' ? '⚪ White' : '⚫ Black')
+        : '🎮 Ludo — you are '
+          + (state.yourMark === 'red' ? '🔴 Red' : '🟡 Yellow');
     heading.appendChild(title);
     const soundBtn = document.createElement('button');
     soundBtn.type = 'button';
@@ -4027,7 +4256,7 @@ function renderGame(state) {
     const paintSound = () => {
       soundBtn.textContent = ludoSoundOn() ? '🔊' : '🔇';
       soundBtn.setAttribute('aria-label',
-        ludoSoundOn() ? 'Turn Ludo sound off' : 'Turn Ludo sound on');
+        ludoSoundOn() ? 'Turn game sound off' : 'Turn game sound on');
     };
     paintSound();
     soundBtn.addEventListener('pointerdown', blurComposerForGame);
@@ -4047,7 +4276,7 @@ function renderGame(state) {
     x.addEventListener('pointerdown', blurComposerForGame);
     x.onclick = () => showModal('Close the game?',
       'The game panel will close for both of you. ' +
-      'Points stay for this chat if you play again.',
+      isLudo ? 'Points stay for this chat if you play again.' : 'The stranger will be told you closed the game.',
       [{ label: 'Close game', danger: true, fn: closeGameNow },
        { label: 'Cancel', fn: () => {} }]);
     heading.appendChild(x);
@@ -4068,12 +4297,16 @@ function renderGame(state) {
   }
   const status = document.createElement('div');
   status.className = 'game-status';
-  if (isLudo && state.status === 'finished') {
+  if ((isLudo || isBoard) && state.status === 'finished') {
     status.textContent = '';
     status.style.display = 'none';
   } else if (state.status === 'finished') {
     status.textContent = state.draw ? "🤝 It's a draw!"
       : state.winner === 'you' ? '🏆 You win!' : 'Stranger wins this time.';
+  } else if (isBoard) {
+    status.textContent = state.yourTurn
+      ? (state.chess && state.chess.check ? 'Check! Your turn' : 'Your turn')
+      : "Stranger's turn…";
   } else if (isLudo) {
     status.textContent = !state.yourTurn ? "Stranger's turn…"
       : state.ludo && state.ludo.phase === 'move' && !state.ludo.autoMove
@@ -4097,7 +4330,7 @@ function renderGame(state) {
     actions.appendChild(b);
     return b;
   };
-  if (isLudo && state.status === 'finished') {
+  if ((isLudo || isBoard) && state.status === 'finished') {
     // Match-end screen: trophy, winner, both points, Rematch/Close.
     const end = document.createElement('div');
     end.className = 'ludo-end';
@@ -4106,19 +4339,25 @@ function renderGame(state) {
     trophy.textContent = '🏆';
     const winText = document.createElement('div');
     winText.className = 'win-text';
-    winText.textContent = state.winner === 'you'
-      ? 'You win the match!' : 'Stranger wins the match';
+    winText.textContent = state.draw ? "🤝 It's a draw!"
+      : state.winner === 'you'
+        ? 'You win the match!' : 'Stranger wins the match';
     const scoreRow = document.createElement('div');
     scoreRow.className = 'score-row';
     const yourColor = state.yourMark;
-    const partnerColor = yourColor === 'red' ? 'yellow' : 'red';
-    scoreRow.appendChild(ludoPlayerChip(yourColor, 'You',
-      state.ludo && state.ludo.points ? state.ludo.points.you : 0));
-    scoreRow.appendChild(ludoPlayerChip(partnerColor, 'Stranger',
-      state.ludo && state.ludo.points ? state.ludo.points.partner : 0));
+    const partnerColor = state.game === 'chess'
+      ? (yourColor === 'white' ? 'black' : 'white')
+      : state.game === 'guti16'
+        ? (yourColor === 'red' ? 'blue' : 'red')
+        : (yourColor === 'red' ? 'yellow' : 'red');
+    const pts = (who) => state.ludo && state.ludo.points ? state.ludo.points[who]
+      : state.guti ? 16 - state.guti.counts[who]
+      : state.chess ? state.chess.captured[who] : 0;
+    scoreRow.appendChild(ludoPlayerChip(yourColor, 'You', pts('you')));
+    scoreRow.appendChild(ludoPlayerChip(partnerColor, 'Stranger', pts('partner')));
     end.append(trophy, winText, scoreRow);
     panel.appendChild(end);
-    const winKey = state.winner + ':'
+    const winKey = state.game + ':' + state.board.join(',') + ':' + state.winner + ':'
       + (state.ludo && state.ludo.points ? state.ludo.points.you : 0)
       + ':' + (state.ludo && state.ludo.points
         ? state.ludo.points.partner : 0);
@@ -4133,6 +4372,10 @@ function renderGame(state) {
     panel.appendChild(actions);
   } else if (isLudo) {
     renderLudo(panel, state);
+  } else if (state.game === 'guti16') {
+    renderGuti(panel, state);
+  } else if (state.game === 'chess') {
+    renderChess(panel, state);
   } else {
     const board = document.createElement('div');
     board.className = 'game-board ' + (state.game === 'tictactoe' ? 'ttt' : 'c4');
@@ -4607,6 +4850,8 @@ $('menu-game').onclick = () => {
     { label: 'Tic-Tac-Toe', primary: true, fn: () => send({ type: 'game_invite', game: 'tictactoe' }) },
     { label: 'Connect 4', primary: true, fn: () => send({ type: 'game_invite', game: 'connect4' }) },
     { label: 'Ludo', primary: true, fn: () => send({ type: 'game_invite', game: 'ludo' }) },
+    { label: '16 Guti', primary: true, fn: () => send({ type: 'game_invite', game: 'guti16' }) },
+    { label: 'Chess', primary: true, fn: () => send({ type: 'game_invite', game: 'chess' }) },
     { label: 'Cancel', fn: () => {} },
   ]);
 };
