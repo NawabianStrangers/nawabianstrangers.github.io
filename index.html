@@ -1034,7 +1034,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-29-ludo-board';
+const FRONTEND_VERSION = '2026-12-29-ludo-no-rules';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -3488,9 +3488,9 @@ function showChatOverCard() {
 
 // ---------- in-chat games (Tic-Tac-Toe / Connect 4 / Ludo) ----------
 // Website only: the server refuses with game_unavailable when the
-// partner is on Telegram/Messenger. Rules are shown in English at the
-// top of the panel when the game opens, then play begins; chat keeps
-// working below/above the panel.
+// partner is on Telegram/Messenger. Rules shown in English for
+// Tic-Tac-Toe/Connect 4; Ludo has no rules text (owner 2026-12-29)
+// so chat stays visible above the game box.
 const GAME_RULES = {
   tictactoe: 'Rules: take turns placing your mark in an empty square. ' +
     'The first to get 3 of their marks in a row — across, down or ' +
@@ -3498,11 +3498,6 @@ const GAME_RULES = {
   connect4: 'Rules: take turns dropping a disc into a column; it falls ' +
     'to the lowest empty slot. The first to connect 4 of their discs ' +
     'in a row — across, down or diagonally — wins.',
-  ludo: 'Rules: roll a 6 to bring a token out. Move around the board ' +
-    'and up your colour lane into the centre. Landing on a stranger\'s ' +
-    'token sends it back home; star squares are safe. Rolling a 6, ' +
-    'capturing, or reaching home gives an extra turn. First to bring ' +
-    'all 4 tokens home wins.',
 };
 function clearGame() {
   gameState = null;
@@ -3729,10 +3724,12 @@ function renderGame(state) {
     ? ' — you are ' + state.yourMark
     : ' — you are ' + (state.yourMark === 'red' ? '🔴 Red' : '🟡 Yellow'));
   panel.appendChild(title);
-  const rules = document.createElement('p');
-  rules.className = 'game-rules';
-  rules.textContent = GAME_RULES[state.game] || '';
-  panel.appendChild(rules);
+  if (GAME_RULES[state.game]) {
+    const rules = document.createElement('p');
+    rules.className = 'game-rules';
+    rules.textContent = GAME_RULES[state.game];
+    panel.appendChild(rules);
+  }
   const status = document.createElement('div');
   status.className = 'game-status';
   if (state.status === 'finished') {
