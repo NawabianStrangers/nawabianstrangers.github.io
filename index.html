@@ -575,9 +575,16 @@
     width:34px;height:34px;border:none;border-radius:50%;background:transparent;
     color:var(--muted);font-size:19px;font-weight:800;cursor:pointer;line-height:1;
     touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+  .ludo-sound-toggle{position:absolute;left:0;top:50%;transform:translateY(-50%);
+    width:34px;height:34px;border:none;border-radius:50%;background:transparent;
+    font-size:17px;cursor:pointer;line-height:1;padding:0;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
   .ludo-player-row{display:flex;align-items:center;gap:8px;margin:4px 2px;}
   .ludo-player-row.opponent{justify-content:flex-end;}
-  .ludo-player-row.own{justify-content:space-between;margin-top:8px;}
+  /* Extra padding around the dice so its roll animation (rotate +
+     scale + lift) never clips into the panel edge. */
+  .ludo-player-row.own{justify-content:space-between;margin-top:2px;
+    padding:16px 16px 12px 2px;overflow:visible;}
   .ludo-player{display:flex;align-items:center;gap:7px;font-weight:800;
     font-size:14.5px;color:var(--ink);}
   .ludo-player .man{width:30px;height:30px;border-radius:50%;flex:0 0 auto;
@@ -631,8 +638,6 @@
     transform:translate(-50%,-50%);}
   .ludo-dice .pip-one{width:17px;height:17px;
     background:radial-gradient(circle at 35% 30%,#ff8a80,#d50000 70%);}
-  .ludo-event{color:var(--muted);font-size:13px;font-weight:600;margin-top:6px;}
-  .ludo-event:empty{display:none;}
   /* Composer bar: dark Next pill | message input | round send button,
      all inside one white rounded bar pinned above the keyboard. */
   .composer{display:flex;gap:6px;align-items:center;background:var(--card);
@@ -1069,7 +1074,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-29-ludo-redesign';
+const FRONTEND_VERSION = '2026-12-29-ludo-sound-fixes';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -3669,7 +3674,83 @@ function ludoPlayerChip(color, name, points) {
   chip.append(man, label, pts);
   return chip;
 }
+// Ludo sounds: generated with WebAudio, no audio files (no storage).
+// Toggle remembered in localStorage; context created/resumed only
+// after a user tap (browser autoplay policy).
+let ludoAudioCtx = null;
+let ludoLastOwnDiceSoundAt = 0;
+let ludoWinSoundKey = '';
+function ludoSoundOn() {
+  try { return localStorage.getItem('ns_ludo_sound') !== '0'; }
+  catch (e) { return true; }
+}
+function ludoAudioInit() {
+  if (!ludoSoundOn()) return null;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!ludoAudioCtx) ludoAudioCtx = new AC();
+    if (ludoAudioCtx.state === 'suspended') ludoAudioCtx.resume();
+    return ludoAudioCtx;
+  } catch (e) { return null; }
+}
+document.addEventListener('pointerdown', () => { ludoAudioInit(); },
+  { passive: true });
+function ludoTone(freq, dur, type, delay, vol, slideTo) {
+  const ctx = ludoAudioInit();
+  if (!ctx) return;
+  const t0 = ctx.currentTime + (delay || 0);
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  gain.gain.setValueAtTime(vol || 0.12, t0);
+  gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.02);
+}
+function ludoNoise(delay, dur, vol) {
+  const ctx = ludoAudioInit();
+  if (!ctx) return;
+  const t0 = ctx.currentTime + (delay || 0);
+  const len = Math.max(1, Math.floor(ctx.sampleRate * (dur || 0.05)));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass'; filter.frequency.value = 1800; filter.Q.value = 0.8;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(vol || 0.18, t0);
+  gain.gain.exponentialRampToValueAtTime(0.001, t0 + (dur || 0.05));
+  src.connect(filter).connect(gain).connect(ctx.destination);
+  src.start(t0);
+}
+function ludoPlaySound(kind, delaySec) {
+  if (!ludoSoundOn()) return;
+  const d = delaySec || 0;
+  if (kind === 'dice') {
+    for (let i = 0; i < 6; i++) ludoNoise(d + i * 0.09, 0.045, 0.16);
+    ludoNoise(d + 0.56, 0.07, 0.2);
+  } else if (kind === 'hop') {
+    ludoTone(520, 0.09, 'sine', d, 0.1, 760);
+  } else if (kind === 'capture') {
+    ludoNoise(d, 0.12, 0.25);
+    ludoTone(320, 0.28, 'triangle', d, 0.18, 90);
+  } else if (kind === 'home') {
+    ludoTone(660, 0.14, 'sine', d, 0.13);
+    ludoTone(880, 0.2, 'sine', d + 0.12, 0.13);
+  } else if (kind === 'win') {
+    [523, 659, 784, 1047].forEach((f, i) =>
+      ludoTone(f, 0.28, 'triangle', d + i * 0.16, 0.15));
+  } else if (kind === 'toggle') {
+    ludoTone(740, 0.1, 'sine', d, 0.1);
+  }
+}
 function renderLudo(panel, state) {
+  ludoWinSoundKey = '';
   ludoAnimTimers.forEach((t) => { clearTimeout(t); clearInterval(t); });
   ludoAnimTimers = [];
   const yourColor = state.yourMark;
@@ -3771,6 +3852,13 @@ function renderLudo(panel, state) {
         });
       });
   }
+  // Capture order: the attacker hops onto the victim's square
+  // FIRST; only then does the captured token glide back home.
+  const forwardMs = Math.max(0, ...Object.values(anims)
+    .filter((a) => !a.glide).map((a) => a.steps.length * 200));
+  Object.values(anims).forEach((a) => {
+    a.delay = a.glide && forwardMs ? forwardMs + 120 : 0;
+  });
   const placed = {};
   const tokenEls = {};
   const addTokens = (tokens, color, mine) => {
@@ -3815,7 +3903,15 @@ function renderLudo(panel, state) {
     const rec = tokenEls[key];
     if (!rec) return;
     const per = anim.glide ? 70 : 200;
+    const delay = anim.delay || 0;
+    if (anim.glide) ludoPlaySound('capture', (60 + delay) / 1000);
     anim.steps.forEach((stepPos, s) => {
+      if (!anim.glide) {
+        ludoPlaySound('hop', (60 + delay + per * (s + 1)) / 1000);
+        if (stepPos === 56) {
+          ludoPlaySound('home', (60 + delay + per * (s + 1)) / 1000);
+        }
+      }
       const t = setTimeout(() => {
         if (!anim.glide) {
           rec.btn.classList.remove('hop-once');
@@ -3827,7 +3923,7 @@ function renderLudo(panel, state) {
         if (s === anim.steps.length - 1) {
           rec.btn.classList.remove('hopping', 'gliding', 'hop-once');
         }
-      }, 60 + per * (s + 1));
+      }, 60 + delay + per * (s + 1));
       ludoAnimTimers.push(t);
     });
   });
@@ -3843,20 +3939,50 @@ function renderLudo(panel, state) {
   ludoSetDiceFace(dice, value);
   const canRoll = state.status === 'playing' && state.yourTurn
     && state.ludo && state.ludo.phase === 'roll';
-  dice.disabled = !canRoll;
-  if (canRoll) dice.classList.add('can-roll');
-  if (state.status === 'playing' && !state.yourTurn) {
-    dice.classList.add('faded'); // opponent's turn: dice faded
+  const ev0 = state.ludo && state.ludo.lastEvent;
+  const isRollEvent = ev0 && ['roll', 'no_move', 'three_sixes'].includes(ev0.type);
+  const freshRoll = isRollEvent && ev0.seq !== undefined
+    && ev0.seq !== prevLudoSeq && prevLudoSeq !== -1 && value;
+  // Dice stays faded for the opponent's WHOLE move: their roll
+  // animation (incl. no-move / three-sixes, where the turn passes
+  // back instantly) and every token hop/glide must finish before
+  // it lights up as truly my turn to roll.
+  let animLockMs = 0;
+  Object.values(anims).forEach((a) => {
+    const per = a.glide ? 70 : 200;
+    animLockMs = Math.max(animLockMs,
+      60 + (a.delay || 0) + per * a.steps.length + 80);
+  });
+  if (freshRoll && ev0.by === 'partner') {
+    animLockMs = Math.max(animLockMs, 720);
   }
-  dice.setAttribute('aria-label', canRoll ? 'Roll the dice' : 'Dice');
+  const diceLocked = canRoll && animLockMs > 0;
+  dice.disabled = !canRoll || diceLocked;
+  if (canRoll && !diceLocked) dice.classList.add('can-roll');
+  if (state.status === 'playing' && (!canRoll || diceLocked)) {
+    dice.classList.add('faded');
+  }
+  if (diceLocked) {
+    const unlock = setTimeout(() => {
+      if (!dice.isConnected) return;
+      dice.disabled = false;
+      dice.classList.remove('faded');
+      dice.classList.add('can-roll');
+      dice.setAttribute('aria-label', 'Roll the dice');
+    }, animLockMs);
+    ludoAnimTimers.push(unlock);
+  }
+  dice.setAttribute('aria-label',
+    canRoll && !diceLocked ? 'Roll the dice' : 'Dice');
   // Animate ONLY on a fresh roll event (tap by either player, seq
   // changes). After a token move the event type is move/capture/etc,
   // so the dice never re-rolls by itself.
-  const ev0 = state.ludo && state.ludo.lastEvent;
-  const isRollEvent = ev0 && ['roll', 'no_move', 'three_sixes'].includes(ev0.type);
-  if (isRollEvent && ev0.seq !== undefined && ev0.seq !== prevLudoSeq
-      && prevLudoSeq !== -1 && value) {
+  if (freshRoll) {
     ludoAnimateDice(dice, value);
+    if (ev0.by === 'partner'
+        || Date.now() - ludoLastOwnDiceSoundAt > 1500) {
+      ludoPlaySound('dice');
+    }
   }
   if (ev0 && ev0.seq !== undefined) prevLudoSeq = ev0.seq;
   else if (!ev0) prevLudoSeq = 0;
@@ -3864,24 +3990,16 @@ function renderLudo(panel, state) {
   dice.onclick = () => {
     dice.disabled = true;
     dice.classList.remove('can-roll');
+    dice.classList.add('faded');
+    ludoLastOwnDiceSoundAt = Date.now();
+    ludoPlaySound('dice');
     ludoAnimateDice(dice, value);
     send({ type: 'game_roll' });
   };
   row.appendChild(dice);
   panel.appendChild(row);
-  const ev = document.createElement('div');
-  ev.className = 'ludo-event';
-  const e = state.ludo && state.ludo.lastEvent;
-  if (e && state.status === 'playing') {
-    const who = e.by === 'you' ? 'You' : 'Stranger';
-    ev.textContent = {
-      capture: '💥 ' + who + ' captured a token! +2 points, extra turn.',
-      home: '🏠 ' + who + ' brought a token home! +10 points, extra turn.',
-      three_sixes: who + ' rolled three 6s — turn skipped!',
-      six: '', no_move: '', roll: '', move: '',
-    }[e.type] || '';
-  }
-  panel.appendChild(ev);
+  // No status text below the board/dice row (owner 2026-12-29):
+  // points and the board already show what happened.
 }
 
 function renderGame(state) {
@@ -3903,6 +4021,24 @@ function renderGame(state) {
     title.textContent = '🎮 Ludo — you are '
       + (state.yourMark === 'red' ? '🔴 Red' : '🟡 Yellow');
     heading.appendChild(title);
+    const soundBtn = document.createElement('button');
+    soundBtn.type = 'button';
+    soundBtn.className = 'ludo-sound-toggle';
+    const paintSound = () => {
+      soundBtn.textContent = ludoSoundOn() ? '🔊' : '🔇';
+      soundBtn.setAttribute('aria-label',
+        ludoSoundOn() ? 'Turn Ludo sound off' : 'Turn Ludo sound on');
+    };
+    paintSound();
+    soundBtn.addEventListener('pointerdown', blurComposerForGame);
+    soundBtn.onclick = () => {
+      const next = !ludoSoundOn();
+      try { localStorage.setItem('ns_ludo_sound', next ? '1' : '0'); }
+      catch (e) {}
+      paintSound();
+      if (next) { ludoAudioInit(); ludoPlaySound('toggle'); }
+    };
+    heading.appendChild(soundBtn);
     const x = document.createElement('button');
     x.type = 'button';
     x.className = 'ludo-close-x';
@@ -3982,6 +4118,14 @@ function renderGame(state) {
       state.ludo && state.ludo.points ? state.ludo.points.partner : 0));
     end.append(trophy, winText, scoreRow);
     panel.appendChild(end);
+    const winKey = state.winner + ':'
+      + (state.ludo && state.ludo.points ? state.ludo.points.you : 0)
+      + ':' + (state.ludo && state.ludo.points
+        ? state.ludo.points.partner : 0);
+    if (ludoWinSoundKey !== winKey) {
+      ludoWinSoundKey = winKey;
+      ludoPlaySound('win', 0.15);
+    }
     const rb = mkBtn(state.rematchRequested ? 'Waiting for stranger…' : 'Rematch',
       true, () => send({ type: 'game_rematch' }));
     rb.disabled = !!state.rematchRequested;
