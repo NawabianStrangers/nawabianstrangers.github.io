@@ -544,7 +544,13 @@
   #game-slot{flex:0 1 auto;min-height:0;overflow-y:auto;
     overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
 
-  .guti-wrap{position:relative;width:min(100%,340px);aspect-ratio:47/67;margin:0 auto;
+  /* Compact 16 Guti panel (owner 2026-12-30): smaller board and no
+     dice-row padding below it, so more chat stays visible above. */
+  .game-panel.guti-panel{padding:8px 10px 6px;margin-top:4px;}
+  .guti-panel .game-status{margin-bottom:2px;}
+  .guti-panel .ludo-player-row{margin:2px;}
+  .guti-panel .ludo-player-row.own{padding:2px 2px 0;margin-top:2px;}
+  .guti-wrap{position:relative;width:min(100%,300px);aspect-ratio:47/67;margin:0 auto;
     background:repeating-linear-gradient(0deg,#eecfa0 0 26px,#e7c48f 26px 28px,#f0d3a6 28px 54px);
     border:2px solid #8a6d3b;border-radius:12px;touch-action:manipulation;}
   .guti-lines{position:absolute;inset:0;width:100%;height:100%;}
@@ -556,8 +562,8 @@
   .guti-bead{position:absolute;inset:8%;border-radius:50%;z-index:1;
     box-shadow:inset -3px -4px 6px rgba(0,0,0,.35),inset 3px 4px 6px rgba(255,255,255,.5),0 2px 3px rgba(0,0,0,.3);}
   .guti-bead.red{background:#e8262d;} .guti-bead.blue{background:#1d4ed8;}
-  .guti-point.pickable .guti-bead{outline:3px solid rgba(14,122,95,.55);outline-offset:1px;}
-  .guti-point.selected .guti-bead{outline:3px solid var(--green);outline-offset:2px;}
+  /* No highlight rings on 16 Guti beads (owner 2026-12-30); only
+     destination markers show where the tapped bead can go. */
   .guti-point.dest::before{content:'';position:absolute;width:46%;aspect-ratio:1;border-radius:50%;
     background:rgba(14,122,95,.45);border:2px solid var(--green);z-index:2;}
   .chess-board{display:grid;grid-template-columns:repeat(8,1fr);width:min(100%,400px);
@@ -1119,7 +1125,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-30-guti-geometry-fix';
+const FRONTEND_VERSION = '2026-12-30-guti-chain-layout';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -4099,12 +4105,22 @@ function renderGuti(panel, state) {
     16 - (state.guti ? state.guti.counts.you : 16)));
   panel.appendChild(oppRow);
   const legal = (state.guti && state.guti.legalMoves) || [];
-  const selKey = state.game + ':' + state.board.join(',') + ':' + state.yourTurn;
-  if (boardGameSelKey !== selKey && !legal.some((m) => m.from === boardGameSel)) {
-    // keep selection only while it can still move
-    if (!state.yourTurn) boardGameSel = null;
+  // Chain capture: the bead that just captured stays auto-selected
+  // with its next destinations shown — no re-tap needed (owner
+  // 2026-12-30). The server sends chainFrom for exactly this.
+  const chainFrom = (state.yourTurn && state.guti
+    && state.guti.chainFrom !== null && state.guti.chainFrom !== undefined)
+    ? state.guti.chainFrom : null;
+  if (chainFrom !== null) {
+    boardGameSel = chainFrom;
+  } else {
+    const selKey = state.game + ':' + state.board.join(',') + ':' + state.yourTurn;
+    if (boardGameSelKey !== selKey && !legal.some((m) => m.from === boardGameSel)) {
+      // keep selection only while it can still move
+      if (!state.yourTurn) boardGameSel = null;
+    }
+    boardGameSelKey = selKey;
   }
-  boardGameSelKey = selKey;
   const dests = legal.filter((m) => m.from === boardGameSel);
   const wrap = document.createElement('div');
   wrap.className = 'guti-wrap';
@@ -4141,9 +4157,8 @@ function renderGuti(panel, state) {
     }
     const isDest = dests.some((m) => m.to === i);
     const canPick = state.yourTurn && legal.some((m) => m.from === i);
-    if (boardGameSel === i) btn.classList.add('selected');
+    // No bead highlight rings; destination markers only.
     if (isDest) btn.classList.add('dest');
-    if (canPick) btn.classList.add('pickable');
     btn.disabled = !(canPick || isDest);
     btn.setAttribute('aria-label', 'Point ' + (i + 1) + (v ? ' ' + v : ' empty'));
     btn.addEventListener('pointerdown', blurComposerForGame);
@@ -4155,8 +4170,12 @@ function renderGuti(panel, state) {
         boardGameSel = null;
         send({ type: 'game_move', from: mv.from, to: mv.to });
       } else if (canPick) {
-        boardGameSel = boardGameSel === i ? null : i;
-        renderGame(state);
+        // During a chain the capturing bead stays selected; tapping
+        // it again must not deselect it and hide the destinations.
+        if (chainFrom === null) {
+          boardGameSel = boardGameSel === i ? null : i;
+          renderGame(state);
+        }
       }
     };
     wrap.appendChild(btn);
@@ -4247,7 +4266,8 @@ function renderGame(state) {
   slot.innerHTML = '';
   if (!state) return;
   const panel = document.createElement('div');
-  panel.className = 'game-panel';
+  panel.className = 'game-panel'
+    + (state.game === 'guti16' ? ' guti-panel' : '');
   const isLudo = state.game === 'ludo';
   const isBoard = state.game === 'guti16' || state.game === 'chess';
   const closeGameNow = () => { send({ type: 'game_close' }); clearGame(); };
