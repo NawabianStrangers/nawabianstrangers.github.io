@@ -570,9 +570,26 @@
   .ludo-yard-inner{position:absolute;width:26.66%;height:26.66%;background:#fff;
     box-shadow:inset 0 0 0 1px #c8cfd6;}
   .ludo-yard-inner .ring{position:absolute;width:34%;height:34%;border-radius:50%;}
-  .ludo-yard-label{position:absolute;width:40%;text-align:center;color:#fff;
-    font-weight:800;font-size:13px;text-shadow:0 1px 2px rgba(0,0,0,.45);
-    pointer-events:none;z-index:2;}
+  .ludo-heading{position:relative;text-align:center;padding:0 40px;}
+  .ludo-close-x{position:absolute;right:0;top:50%;transform:translateY(-50%);
+    width:34px;height:34px;border:none;border-radius:50%;background:transparent;
+    color:var(--muted);font-size:19px;font-weight:800;cursor:pointer;line-height:1;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+  .ludo-player-row{display:flex;align-items:center;gap:8px;margin:4px 2px;}
+  .ludo-player-row.opponent{justify-content:flex-end;}
+  .ludo-player-row.own{justify-content:space-between;margin-top:8px;}
+  .ludo-player{display:flex;align-items:center;gap:7px;font-weight:800;
+    font-size:14.5px;color:var(--ink);}
+  .ludo-player .man{width:30px;height:30px;border-radius:50%;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;color:#fff;}
+  .ludo-player .man svg{width:19px;height:19px;display:block;}
+  .ludo-player .pts{color:#b8860b;font-weight:800;}
+  .ludo-end{text-align:center;padding:8px 4px 2px;}
+  .ludo-end .trophy{font-size:52px;line-height:1.15;}
+  .ludo-end .win-text{font-weight:800;font-size:19px;margin:4px 0 12px;
+    color:var(--green-dark);}
+  .ludo-end .score-row{display:flex;justify-content:center;gap:26px;
+    margin-bottom:6px;flex-wrap:wrap;}
   .ludo-center{position:absolute;left:40%;top:40%;width:20%;height:20%;
     background:conic-gradient(from 45deg,#2ebd5f 0 25%,#ffd400 0 50%,#1e9bd7 0 75%,#ed1c24 0);
     border:1px solid #9aa3ad;}
@@ -591,8 +608,6 @@
     animation:ludo-pulse .7s ease-in-out infinite alternate;}
   @keyframes ludo-pulse{from{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px var(--green));}
     to{filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px var(--green));}}
-  .ludo-dice-row{display:flex;align-items:center;justify-content:center;gap:14px;
-    margin-top:10px;}
   .ludo-dice{width:58px;height:58px;border-radius:14px;border:2px solid #94a3b8;
     background:linear-gradient(145deg,#ffffff 0%,#f1f5f9 55%,#dbe3ec 100%);
     cursor:pointer;position:relative;padding:0;flex:0 0 auto;font-size:26px;
@@ -616,8 +631,8 @@
     transform:translate(-50%,-50%);}
   .ludo-dice .pip-one{width:17px;height:17px;
     background:radial-gradient(circle at 35% 30%,#ff8a80,#d50000 70%);}
-  .ludo-event{color:var(--muted);font-size:13px;font-weight:600;min-height:18px;
-    margin-top:6px;}
+  .ludo-event{color:var(--muted);font-size:13px;font-weight:600;margin-top:6px;}
+  .ludo-event:empty{display:none;}
   /* Composer bar: dark Next pill | message input | round send button,
      all inside one white rounded bar pinned above the keyboard. */
   .composer{display:flex;gap:6px;align-items:center;background:var(--card);
@@ -1054,7 +1069,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-29-ludo-polish';
+const FRONTEND_VERSION = '2026-12-29-ludo-redesign';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -2119,6 +2134,15 @@ function handle(msg) {
     case 'game_invite_declined':
       toast('The stranger declined the ' + msg.name + ' game.');
       break;
+    case 'game_rematch_invite_received':
+      showBanner('🎮 The stranger wants a Ludo rematch. ' +
+        'Your points carry into the new match.', [
+        { label: 'Accept', primary: true,
+          fn: () => { send({ type: 'game_rematch_response', accept: true }); clearBanner(); } },
+        { label: 'Decline',
+          fn: () => { send({ type: 'game_rematch_response', accept: false }); clearBanner(); } },
+      ]);
+      break;
     case 'game_unavailable':
       toast(msg.message || "Games can't be played in this chat.", 6000);
       break;
@@ -2126,7 +2150,7 @@ function handle(msg) {
       renderGame(msg.state);
       break;
     case 'game_closed':
-      if (gameState) toast('Game closed.');
+      if (msg.byPartner) toast('Stranger closed the game.');
       clearGame();
       break;
 
@@ -3629,12 +3653,33 @@ function ludoAnimateDice(dice, finalValue) {
   }, 75);
   ludoAnimTimers.push(iv);
 }
+function ludoPlayerChip(color, name, points) {
+  const chip = document.createElement('div');
+  chip.className = 'ludo-player';
+  const man = document.createElement('span');
+  man.className = 'man';
+  man.style.background = color === 'red' ? '#ed1c24' : '#e6b800';
+  man.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+    + '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5S20 17 20 21z"/></svg>';
+  const label = document.createElement('span');
+  label.textContent = name;
+  const pts = document.createElement('span');
+  pts.className = 'pts';
+  pts.textContent = '★ ' + (points || 0);
+  chip.append(man, label, pts);
+  return chip;
+}
 function renderLudo(panel, state) {
   ludoAnimTimers.forEach((t) => { clearTimeout(t); clearInterval(t); });
   ludoAnimTimers = [];
   const yourColor = state.yourMark;
   const partnerColor = yourColor === 'red' ? 'yellow' : 'red';
   const flip = yourColor === 'red'; // own yard bottom for both players
+  const oppRow = document.createElement('div');
+  oppRow.className = 'ludo-player-row opponent';
+  oppRow.appendChild(ludoPlayerChip(partnerColor, 'Stranger',
+    state.ludo && state.ludo.points ? state.ludo.points.partner : 0));
+  panel.appendChild(oppRow);
   const wrap = document.createElement('div');
   wrap.className = 'ludo-wrap';
   const grid = document.createElement('div');
@@ -3695,15 +3740,6 @@ function renderLudo(panel, state) {
       });
       wrap.appendChild(inner);
     });
-  // Own yard bottom, opponent top (both screens).
-  [[yourColor, '0%', '95.5%', 'You'],
-   [partnerColor, '60%', '1.2%', 'Stranger']].forEach(([color, left, top, text]) => {
-    const label = document.createElement('div');
-    label.className = 'ludo-yard-label';
-    label.style.left = left; label.style.top = top;
-    label.textContent = text;
-    wrap.appendChild(label);
-  });
   const center = document.createElement('div');
   center.className = 'ludo-center' + (flip ? ' flip' : '');
   wrap.appendChild(center);
@@ -3795,9 +3831,11 @@ function renderLudo(panel, state) {
       ludoAnimTimers.push(t);
     });
   });
-  // Dice row + event line.
+  // Bottom row: own icon + points left, dice bottom-right.
   const row = document.createElement('div');
-  row.className = 'ludo-dice-row';
+  row.className = 'ludo-player-row own';
+  row.appendChild(ludoPlayerChip(yourColor, 'You',
+    state.ludo && state.ludo.points ? state.ludo.points.you : 0));
   const dice = document.createElement('button');
   dice.type = 'button';
   dice.className = 'ludo-dice';
@@ -3837,12 +3875,10 @@ function renderLudo(panel, state) {
   if (e && state.status === 'playing') {
     const who = e.by === 'you' ? 'You' : 'Stranger';
     ev.textContent = {
-      capture: '💥 ' + who + ' captured a token! Extra turn.',
-      home: '🏠 ' + who + ' brought a token home! Extra turn.',
-      six: '🎲 ' + who + ' rolled a 6 — extra turn!',
-      no_move: who + ' rolled ' + value + ' — no move possible.',
+      capture: '💥 ' + who + ' captured a token! +2 points, extra turn.',
+      home: '🏠 ' + who + ' brought a token home! +10 points, extra turn.',
       three_sixes: who + ' rolled three 6s — turn skipped!',
-      roll: '', move: '',
+      six: '', no_move: '', roll: '', move: '',
     }[e.type] || '';
   }
   panel.appendChild(ev);
@@ -3855,12 +3891,39 @@ function renderGame(state) {
   if (!state) return;
   const panel = document.createElement('div');
   panel.className = 'game-panel';
-  const title = document.createElement('div');
-  title.className = 'game-title';
-  title.textContent = '🎮 ' + state.name + (state.game === 'tictactoe'
-    ? ' — you are ' + state.yourMark
-    : ' — you are ' + (state.yourMark === 'red' ? '🔴 Red' : '🟡 Yellow'));
-  panel.appendChild(title);
+  const isLudo = state.game === 'ludo';
+  const closeGameNow = () => { send({ type: 'game_close' }); clearGame(); };
+  if (isLudo) {
+    // Heading top-centre, X top-right on the same line. X asks
+    // Close game / Cancel. No Give up / Close buttons for Ludo.
+    const heading = document.createElement('div');
+    heading.className = 'ludo-heading';
+    const title = document.createElement('div');
+    title.className = 'game-title';
+    title.textContent = '🎮 Ludo — you are '
+      + (state.yourMark === 'red' ? '🔴 Red' : '🟡 Yellow');
+    heading.appendChild(title);
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'ludo-close-x';
+    x.textContent = '✕';
+    x.setAttribute('aria-label', 'Close game');
+    x.addEventListener('pointerdown', blurComposerForGame);
+    x.onclick = () => showModal('Close the game?',
+      'The game panel will close for both of you. ' +
+      'Points stay for this chat if you play again.',
+      [{ label: 'Close game', danger: true, fn: closeGameNow },
+       { label: 'Cancel', fn: () => {} }]);
+    heading.appendChild(x);
+    panel.appendChild(heading);
+  } else {
+    const title = document.createElement('div');
+    title.className = 'game-title';
+    title.textContent = '🎮 ' + state.name + (state.game === 'tictactoe'
+      ? ' — you are ' + state.yourMark
+      : ' — you are ' + (state.yourMark === 'red' ? '🔴 Red' : '🟡 Yellow'));
+    panel.appendChild(title);
+  }
   if (GAME_RULES[state.game]) {
     const rules = document.createElement('p');
     rules.className = 'game-rules';
@@ -3869,19 +3932,62 @@ function renderGame(state) {
   }
   const status = document.createElement('div');
   status.className = 'game-status';
-  if (state.status === 'finished') {
+  if (isLudo && state.status === 'finished') {
+    status.textContent = '';
+    status.style.display = 'none';
+  } else if (state.status === 'finished') {
     status.textContent = state.draw ? "🤝 It's a draw!"
       : state.winner === 'you' ? '🏆 You win!' : 'Stranger wins this time.';
-  } else if (state.game === 'ludo') {
+  } else if (isLudo) {
     status.textContent = !state.yourTurn ? "Stranger's turn…"
-      : state.ludo && state.ludo.phase === 'move'
-        ? 'You rolled ' + state.ludo.dice + ' — tap a glowing token'
-        : 'Your turn — tap the dice 🎲';
+      : state.ludo && state.ludo.phase === 'move' && !state.ludo.autoMove
+        ? 'Your turn — tap a glowing token'
+        : state.ludo && state.ludo.phase === 'move'
+          ? 'Your turn'
+          : 'Your turn — tap the dice 🎲';
   } else {
     status.textContent = state.yourTurn ? 'Your turn' : "Stranger's turn…";
   }
   panel.appendChild(status);
-  if (state.game === 'ludo') {
+  const actions = document.createElement('div');
+  actions.className = 'game-actions';
+  const mkBtn = (label, primary, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn' + (primary ? '' : ' secondary');
+    b.textContent = label;
+    b.addEventListener('pointerdown', blurComposerForGame);
+    b.onclick = fn;
+    actions.appendChild(b);
+    return b;
+  };
+  if (isLudo && state.status === 'finished') {
+    // Match-end screen: trophy, winner, both points, Rematch/Close.
+    const end = document.createElement('div');
+    end.className = 'ludo-end';
+    const trophy = document.createElement('div');
+    trophy.className = 'trophy';
+    trophy.textContent = '🏆';
+    const winText = document.createElement('div');
+    winText.className = 'win-text';
+    winText.textContent = state.winner === 'you'
+      ? 'You win the match!' : 'Stranger wins the match';
+    const scoreRow = document.createElement('div');
+    scoreRow.className = 'score-row';
+    const yourColor = state.yourMark;
+    const partnerColor = yourColor === 'red' ? 'yellow' : 'red';
+    scoreRow.appendChild(ludoPlayerChip(yourColor, 'You',
+      state.ludo && state.ludo.points ? state.ludo.points.you : 0));
+    scoreRow.appendChild(ludoPlayerChip(partnerColor, 'Stranger',
+      state.ludo && state.ludo.points ? state.ludo.points.partner : 0));
+    end.append(trophy, winText, scoreRow);
+    panel.appendChild(end);
+    const rb = mkBtn(state.rematchRequested ? 'Waiting for stranger…' : 'Rematch',
+      true, () => send({ type: 'game_rematch' }));
+    rb.disabled = !!state.rematchRequested;
+    mkBtn('Close', false, closeGameNow);
+    panel.appendChild(actions);
+  } else if (isLudo) {
     renderLudo(panel, state);
   } else {
     const board = document.createElement('div');
@@ -3908,32 +4014,20 @@ function renderGame(state) {
       board.appendChild(btn);
     });
     panel.appendChild(board);
-  }
-  const actions = document.createElement('div');
-  actions.className = 'game-actions';
-  const mkBtn = (label, primary, fn) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn' + (primary ? '' : ' secondary');
-    b.textContent = label;
-    b.addEventListener('pointerdown', blurComposerForGame);
-    b.onclick = fn;
-    actions.appendChild(b);
-    return b;
-  };
-  if (state.status === 'playing') {
-    mkBtn('Give up', false, () => send({ type: 'game_giveup' }));
-  }
-  if (state.status === 'finished') {
-    const rb = mkBtn(state.rematchRequested ? 'Waiting for stranger…' : 'Rematch',
-      true, () => send({ type: 'game_rematch' }));
-    rb.disabled = !!state.rematchRequested;
-    if (state.partnerRematchRequested && !state.rematchRequested) {
-      status.textContent += ' Stranger wants a rematch!';
+    if (state.status === 'playing') {
+      mkBtn('Give up', false, () => send({ type: 'game_giveup' }));
     }
+    if (state.status === 'finished') {
+      const rb = mkBtn(state.rematchRequested ? 'Waiting for stranger…' : 'Rematch',
+        true, () => send({ type: 'game_rematch' }));
+      rb.disabled = !!state.rematchRequested;
+      if (state.partnerRematchRequested && !state.rematchRequested) {
+        status.textContent += ' Stranger wants a rematch!';
+      }
+    }
+    mkBtn('Close game', false, closeGameNow);
+    panel.appendChild(actions);
   }
-  mkBtn('Close game', false, () => { send({ type: 'game_close' }); clearGame(); });
-  panel.appendChild(actions);
   panel.addEventListener('pointerdown', blurComposerForGame, true);
   slot.appendChild(panel);
   scrollMessagesIfPinned();
