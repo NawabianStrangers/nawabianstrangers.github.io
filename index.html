@@ -576,9 +576,16 @@
   .ludo-center{position:absolute;left:40%;top:40%;width:20%;height:20%;
     background:conic-gradient(from 45deg,#2ebd5f 0 25%,#ffd400 0 50%,#1e9bd7 0 75%,#ed1c24 0);
     border:1px solid #9aa3ad;}
+  .ludo-center.flip{background:conic-gradient(from 45deg,#1e9bd7 0 25%,#ed1c24 0 50%,#2ebd5f 0 75%,#ffd400 0);}
   .ludo-token{position:absolute;width:6.2%;aspect-ratio:.82;border:none;
     background:transparent;padding:0;cursor:default;z-index:3;
-    filter:drop-shadow(0 2px 2px rgba(0,0,0,.4));}
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.4));
+    transition:left .19s ease-in-out,top .19s ease-in-out;}
+  .ludo-token.gliding{transition:left .07s linear,top .07s linear;z-index:5;}
+  .ludo-token.hopping{z-index:5;}
+  .ludo-token.hop-once svg{animation:ludo-hop .2s ease-in-out;}
+  @keyframes ludo-hop{0%{transform:translateY(0) scale(1);}
+    45%{transform:translateY(-55%) scale(1.12);}100%{transform:translateY(0) scale(1);}}
   .ludo-token svg{width:100%;height:100%;display:block;pointer-events:none;}
   .ludo-token.movable{cursor:pointer;z-index:4;
     animation:ludo-pulse .7s ease-in-out infinite alternate;}
@@ -586,16 +593,29 @@
     to{filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px var(--green));}}
   .ludo-dice-row{display:flex;align-items:center;justify-content:center;gap:14px;
     margin-top:10px;}
-  .ludo-dice{width:54px;height:54px;border-radius:12px;border:2px solid #334155;
-    background:#fff;cursor:pointer;position:relative;padding:0;flex:0 0 auto;
-    box-shadow:0 3px 8px rgba(0,0,0,.25);touch-action:manipulation;}
-  .ludo-dice:disabled{cursor:default;opacity:.75;}
-  .ludo-dice.rolling{animation:ludo-roll .5s ease;}
-  @keyframes ludo-roll{0%{transform:rotate(0) scale(1);}
-    30%{transform:rotate(160deg) scale(1.15);}
-    60%{transform:rotate(300deg) scale(.92);}100%{transform:rotate(360deg) scale(1);}}
+  .ludo-dice{width:58px;height:58px;border-radius:14px;border:2px solid #94a3b8;
+    background:linear-gradient(145deg,#ffffff 0%,#f1f5f9 55%,#dbe3ec 100%);
+    cursor:pointer;position:relative;padding:0;flex:0 0 auto;font-size:26px;
+    box-shadow:0 5px 12px rgba(0,0,0,.3),inset 0 2px 3px #fff,inset 0 -4px 6px rgba(15,23,42,.18);
+    touch-action:manipulation;transition:opacity .25s ease,filter .25s ease;}
+  .ludo-dice:disabled{cursor:default;}
+  .ludo-dice.can-roll{border-color:var(--green);
+    box-shadow:0 5px 14px rgba(0,0,0,.3),0 0 0 3px rgba(14,122,95,.35),inset 0 2px 3px #fff;
+    animation:ludo-dice-ready 1s ease-in-out infinite alternate;}
+  @keyframes ludo-dice-ready{from{transform:translateY(0);}to{transform:translateY(-3px);}}
+  .ludo-dice.faded{opacity:.32;filter:grayscale(.7);}
+  .ludo-dice.rolling{animation:ludo-roll .62s cubic-bezier(.25,.8,.35,1);}
+  @keyframes ludo-roll{0%{transform:rotate(0) translateY(0) scale(1);}
+    25%{transform:rotate(140deg) translateY(-14px) scale(1.14);}
+    55%{transform:rotate(255deg) translateY(-4px) scale(.94);}
+    80%{transform:rotate(335deg) translateY(-8px) scale(1.06);}
+    100%{transform:rotate(360deg) translateY(0) scale(1);}}
   .ludo-dice .pip{position:absolute;width:11px;height:11px;border-radius:50%;
-    background:#1e293b;transform:translate(-50%,-50%);}
+    background:radial-gradient(circle at 35% 30%,#475569,#0f172a 70%);
+    box-shadow:inset 0 1px 2px rgba(255,255,255,.5);
+    transform:translate(-50%,-50%);}
+  .ludo-dice .pip-one{width:17px;height:17px;
+    background:radial-gradient(circle at 35% 30%,#ff8a80,#d50000 70%);}
   .ludo-event{color:var(--muted);font-size:13px;font-weight:600;min-height:18px;
     margin-top:6px;}
   /* Composer bar: dark Next pill | message input | round send button,
@@ -1034,7 +1054,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-29-ludo-no-rules';
+const FRONTEND_VERSION = '2026-12-29-ludo-polish';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -3501,6 +3521,7 @@ const GAME_RULES = {
 };
 function clearGame() {
   gameState = null;
+  prevLudoTokens = null; prevLudoSeq = -1;
   const slot = $('game-slot');
   if (slot) slot.innerHTML = '';
 }
@@ -3534,7 +3555,13 @@ const LUDO_YARD = {
 };
 function ludoCoord(color, pos, tokenIdx) {
   if (pos === -1) return LUDO_YARD[color][tokenIdx];
-  if (pos === 56) return [7, 7];
+  if (pos === 56) {
+    // Finished: sit in own colour's centre triangle (toward own lane),
+    // never the opponent's. Small per-token offsets.
+    const off = [[-.32,-.32],[.32,-.32],[-.32,.32],[.32,.32]][tokenIdx] || [0,0];
+    const base = color === 'red' ? [7, 6.25] : [7, 7.75];
+    return [base[0] + off[0], base[1] + off[1]];
+  }
   if (pos >= 51) return LUDO_HOME[color][pos - 51];
   return LUDO_TRACK[(LUDO_START_IDX[color] + pos) % 52];
 }
@@ -3553,8 +3580,61 @@ function ludoPawnSvg(color) {
     + '<ellipse cx="16" cy="10" rx="3" ry="4.5" fill="rgba(255,255,255,.75)"/>'
     + '</svg>';
 }
-let lastLudoDiceSig = '';
+let prevLudoTokens = null;
+let prevLudoSeq = -1;
+let ludoAnimTimers = [];
+function ludoDisplay(r, c, flip) {
+  // Base display rotates logical board 90° CW (red TR, yellow BL).
+  // Flip (red viewer) rotates 180° more so own yard is at bottom.
+  return flip ? [14 - c, r] : [c, 14 - r];
+}
+function ludoPlaceToken(btn, color, pos, i, flip, shareN) {
+  const [r, c] = ludoCoord(color, pos, i);
+  const [dr, dc] = ludoDisplay(r, c, flip);
+  btn.style.left = 'calc(' + ((dc + 0.5) / 15 * 100) + '% - 3.1%)';
+  btn.style.top = 'calc(' + ((dr + 0.5) / 15 * 100) + '% - 3.8%)';
+  btn.style.transform = shareN > 1
+    ? 'translate(' + ((shareN % 2) * 45 - 22) + '%,'
+      + (Math.floor((shareN - 1) / 2) * 45 - 22) + '%) scale(.82)'
+    : '';
+}
+const LUDO_PIPS = { 1: [[50,50]], 2: [[28,28],[72,72]],
+  3: [[25,25],[50,50],[75,75]], 4: [[28,28],[72,28],[28,72],[72,72]],
+  5: [[25,25],[75,25],[50,50],[25,75],[75,75]],
+  6: [[28,22],[72,22],[28,50],[72,50],[28,78],[72,78]] };
+function ludoSetDiceFace(dice, value) {
+  dice.innerHTML = '';
+  (LUDO_PIPS[value] || []).forEach(([x, y]) => {
+    const pip = document.createElement('span');
+    pip.className = 'pip' + (value === 1 ? ' pip-one' : '');
+    pip.style.left = x + '%'; pip.style.top = y + '%';
+    dice.appendChild(pip);
+  });
+  if (!value) dice.textContent = '🎲';
+}
+function ludoAnimateDice(dice, finalValue) {
+  dice.classList.remove('rolling');
+  void dice.offsetWidth;
+  dice.classList.add('rolling');
+  let n = 0;
+  const iv = setInterval(() => {
+    n++;
+    if (n >= 8) {
+      clearInterval(iv);
+      ludoSetDiceFace(dice, finalValue);
+      dice.classList.remove('rolling');
+    } else {
+      ludoSetDiceFace(dice, 1 + Math.floor(Math.random() * 6));
+    }
+  }, 75);
+  ludoAnimTimers.push(iv);
+}
 function renderLudo(panel, state) {
+  ludoAnimTimers.forEach((t) => { clearTimeout(t); clearInterval(t); });
+  ludoAnimTimers = [];
+  const yourColor = state.yourMark;
+  const partnerColor = yourColor === 'red' ? 'yellow' : 'red';
+  const flip = yourColor === 'red'; // own yard bottom for both players
   const wrap = document.createElement('div');
   wrap.className = 'ludo-wrap';
   const grid = document.createElement('div');
@@ -3562,14 +3642,15 @@ function renderLudo(panel, state) {
   const safeAbs = new Set([8, 21, 34, 47]);
   const safeCells = new Set([...safeAbs].map((i) => LUDO_TRACK[i].join(',')));
   const startCells = new Set([0, 13, 26, 39].map((i) => LUDO_TRACK[i].join(',')));
-  // Display is the logical board rotated 90° clockwise, matching the
-  // classic layout: blue top-left, red top-right, yellow bottom-left,
-  // green bottom-right. Server logic/positions are unchanged.
-  const arrows = { '0,7': ['↓', 'arrow-red'], '7,0': ['→', 'arrow-blue'],
-    '7,14': ['←', 'arrow-green'], '14,7': ['↑', 'arrow-yellow'] };
+  const arrows = flip
+    ? { '14,7': ['↑', 'arrow-red'], '7,14': ['←', 'arrow-blue'],
+        '7,0': ['→', 'arrow-green'], '0,7': ['↓', 'arrow-yellow'] }
+    : { '0,7': ['↓', 'arrow-red'], '7,0': ['→', 'arrow-blue'],
+        '7,14': ['←', 'arrow-green'], '14,7': ['↑', 'arrow-yellow'] };
   for (let dr = 0; dr < 15; dr++) {
     for (let dc = 0; dc < 15; dc++) {
-      const r = 14 - dc, c = dr; // logical coords for this display cell
+      const r = flip ? dc : 14 - dc;
+      const c = flip ? 14 - dr : dr;
       const cell = document.createElement('div');
       cell.className = 'ludo-cell';
       if (r < 6 && c < 6) cell.classList.add('yard-red');
@@ -3593,10 +3674,13 @@ function renderLudo(panel, state) {
     }
   }
   wrap.appendChild(grid);
-  // White inner yard boxes with token rings (all four corners).
   [['blue', '6.66%', '6.66%'], ['red', '66.66%', '6.66%'],
    ['yellow', '6.66%', '66.66%'], ['green', '66.66%', '66.66%']]
     .forEach(([color, left, top]) => {
+      if (flip) {
+        left = left === '6.66%' ? '66.66%' : '6.66%';
+        top = top === '6.66%' ? '66.66%' : '6.66%';
+      }
       const inner = document.createElement('div');
       inner.className = 'ludo-yard-inner';
       inner.style.left = left; inner.style.top = top;
@@ -3611,23 +3695,50 @@ function renderLudo(panel, state) {
       });
       wrap.appendChild(inner);
     });
-  // You / Stranger labels in the two playing yards (red top, yellow bottom).
-  const yourColor0 = state.yourMark;
-  [['red', '60%', '1.2%'], ['yellow', '0%', '95.5%']].forEach(([color, left, top]) => {
+  // Own yard bottom, opponent top (both screens).
+  [[yourColor, '0%', '95.5%', 'You'],
+   [partnerColor, '60%', '1.2%', 'Stranger']].forEach(([color, left, top, text]) => {
     const label = document.createElement('div');
     label.className = 'ludo-yard-label';
     label.style.left = left; label.style.top = top;
-    label.textContent = color === yourColor0 ? 'You' : 'Stranger';
+    label.textContent = text;
     wrap.appendChild(label);
   });
   const center = document.createElement('div');
-  center.className = 'ludo-center';
+  center.className = 'ludo-center' + (flip ? ' flip' : '');
   wrap.appendChild(center);
-  // Tokens (yours + stranger's), offset when sharing a square.
-  const yourColor = state.yourMark;
-  const partnerColor = yourColor === 'red' ? 'yellow' : 'red';
+  // Token move animations vs previous state: forward = hop cell by
+  // cell; captured = glide back through every square to the yard.
+  const anims = {};
+  const freshBoard = state.ludo
+    && state.ludo.tokens.you.every((x) => x === -1)
+    && state.ludo.tokens.partner.every((x) => x === -1);
+  if (state.ludo && prevLudoTokens && !freshBoard
+      && prevLudoTokens.yourColor === yourColor) {
+    [['you', state.ludo.tokens.you], ['partner', state.ludo.tokens.partner]]
+      .forEach(([side, tokens]) => {
+        tokens.forEach((pos, i) => {
+          const prev = prevLudoTokens[side][i];
+          if (prev === pos) return;
+          if (pos === -1 && prev >= 0) {
+            const steps = [];
+            for (let p = prev - 1; p >= 0; p--) steps.push(p);
+            steps.push(-1);
+            anims[side + '-' + i] = { from: prev, steps, glide: true };
+          } else if (prev === -1 && pos === 0) {
+            anims[side + '-' + i] = { from: -1, steps: [0], glide: false };
+          } else if (prev >= 0 && pos > prev) {
+            const steps = [];
+            for (let p = prev + 1; p <= pos; p++) steps.push(p);
+            anims[side + '-' + i] = { from: prev, steps, glide: false };
+          }
+        });
+      });
+  }
   const placed = {};
+  const tokenEls = {};
   const addTokens = (tokens, color, mine) => {
+    const side = mine ? 'you' : 'partner';
     tokens.forEach((pos, i) => {
       const [r, c] = ludoCoord(color, pos, i);
       const key = r + ',' + c;
@@ -3641,24 +3752,49 @@ function renderLudo(panel, state) {
       btn.disabled = !movable;
       btn.setAttribute('aria-label',
         (mine ? 'Your' : "Stranger's") + ' ' + color + ' token ' + (i + 1));
-      // Rotate logical (r,c) to display: (c, 14-r).
-      btn.style.left = 'calc(' + ((14 - r + 0.5) / 15 * 100) + '% - 3.1%)';
-      btn.style.top = 'calc(' + ((c + 0.5) / 15 * 100) + '% - 3.8%)';
-      btn.innerHTML = ludoPawnSvg(color);
-      if (n > 1) {
-        btn.style.transform = 'translate(' + ((n % 2) * 45 - 22) + '%,'
-          + (Math.floor((n - 1) / 2) * 45 - 22) + '%) scale(.82)';
+      const anim = anims[side + '-' + i];
+      if (anim) {
+        btn.classList.add(anim.glide ? 'gliding' : 'hopping');
+        ludoPlaceToken(btn, color, anim.from, i, flip, 1);
+      } else {
+        ludoPlaceToken(btn, color, pos, i, flip, n);
       }
+      btn.innerHTML = ludoPawnSvg(color);
       btn.addEventListener('pointerdown', blurComposerForGame);
       btn.onclick = () => send({ type: 'game_move', token: i });
+      tokenEls[side + '-' + i] = { btn, color, i, pos, n };
       wrap.appendChild(btn);
     });
   };
   if (state.ludo) {
     addTokens(state.ludo.tokens.partner, partnerColor, false);
     addTokens(state.ludo.tokens.you, yourColor, true);
+    prevLudoTokens = { yourColor,
+      you: state.ludo.tokens.you.slice(),
+      partner: state.ludo.tokens.partner.slice() };
   }
   panel.appendChild(wrap);
+  // Run token animations after paint.
+  Object.entries(anims).forEach(([key, anim]) => {
+    const rec = tokenEls[key];
+    if (!rec) return;
+    const per = anim.glide ? 70 : 200;
+    anim.steps.forEach((stepPos, s) => {
+      const t = setTimeout(() => {
+        if (!anim.glide) {
+          rec.btn.classList.remove('hop-once');
+          void rec.btn.offsetWidth;
+          rec.btn.classList.add('hop-once');
+        }
+        ludoPlaceToken(rec.btn, rec.color, stepPos, rec.i, flip,
+          s === anim.steps.length - 1 ? rec.n : 1);
+        if (s === anim.steps.length - 1) {
+          rec.btn.classList.remove('hopping', 'gliding', 'hop-once');
+        }
+      }, 60 + per * (s + 1));
+      ludoAnimTimers.push(t);
+    });
+  });
   // Dice row + event line.
   const row = document.createElement('div');
   row.className = 'ludo-dice-row';
@@ -3666,30 +3802,31 @@ function renderLudo(panel, state) {
   dice.type = 'button';
   dice.className = 'ludo-dice';
   const value = state.ludo ? state.ludo.dice : null;
-  const pipMap = { 1: [[50,50]], 2: [[28,28],[72,72]],
-    3: [[25,25],[50,50],[75,75]], 4: [[28,28],[72,28],[28,72],[72,72]],
-    5: [[25,25],[75,25],[50,50],[25,75],[75,75]],
-    6: [[28,22],[72,22],[28,50],[72,50],[28,78],[72,78]] };
-  (pipMap[value] || []).forEach(([x, y]) => {
-    const pip = document.createElement('span');
-    pip.className = 'pip';
-    pip.style.left = x + '%'; pip.style.top = y + '%';
-    dice.appendChild(pip);
-  });
-  if (!value) dice.textContent = '🎲';
+  ludoSetDiceFace(dice, value);
   const canRoll = state.status === 'playing' && state.yourTurn
     && state.ludo && state.ludo.phase === 'roll';
   dice.disabled = !canRoll;
+  if (canRoll) dice.classList.add('can-roll');
+  if (state.status === 'playing' && !state.yourTurn) {
+    dice.classList.add('faded'); // opponent's turn: dice faded
+  }
   dice.setAttribute('aria-label', canRoll ? 'Roll the dice' : 'Dice');
-  const sig = [value, state.ludo && state.ludo.phase, state.yourTurn].join('|');
-  if (value && sig !== lastLudoDiceSig) dice.classList.add('rolling');
-  lastLudoDiceSig = sig;
+  // Animate ONLY on a fresh roll event (tap by either player, seq
+  // changes). After a token move the event type is move/capture/etc,
+  // so the dice never re-rolls by itself.
+  const ev0 = state.ludo && state.ludo.lastEvent;
+  const isRollEvent = ev0 && ['roll', 'no_move', 'three_sixes'].includes(ev0.type);
+  if (isRollEvent && ev0.seq !== undefined && ev0.seq !== prevLudoSeq
+      && prevLudoSeq !== -1 && value) {
+    ludoAnimateDice(dice, value);
+  }
+  if (ev0 && ev0.seq !== undefined) prevLudoSeq = ev0.seq;
+  else if (!ev0) prevLudoSeq = 0;
   dice.addEventListener('pointerdown', blurComposerForGame);
   dice.onclick = () => {
-    dice.classList.remove('rolling');
-    void dice.offsetWidth; // restart animation
-    dice.classList.add('rolling');
     dice.disabled = true;
+    dice.classList.remove('can-roll');
+    ludoAnimateDice(dice, value);
     send({ type: 'game_roll' });
   };
   row.appendChild(dice);
