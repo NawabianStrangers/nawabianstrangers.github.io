@@ -539,6 +539,58 @@
     .game-board.c4{grid-template-columns:repeat(7,34px);}
     .game-board.c4 .game-cell{width:34px;height:34px;}
   }
+  /* Game slot shrinks + scrolls when the keyboard opens, so the
+     composer always stays above the keyboard (visualViewport). */
+  #game-slot{flex:0 1 auto;min-height:0;overflow-y:auto;
+    overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+  /* Ludo board (Ludo Master style): 15x15 grid, colourful yards. */
+  .ludo-wrap{position:relative;width:min(100%,380px);aspect-ratio:1;
+    margin:0 auto;border:2px solid #334155;border-radius:10px;overflow:hidden;
+    background:#fff;}
+  .ludo-grid{display:grid;grid-template-columns:repeat(15,1fr);
+    grid-template-rows:repeat(15,1fr);width:100%;height:100%;}
+  .ludo-cell{border:.5px solid #cbd5e1;background:#fff;display:flex;
+    align-items:center;justify-content:center;font-size:9px;color:#94a3b8;}
+  .ludo-cell.yard-red{background:#ef4444;border-color:#ef4444;}
+  .ludo-cell.yard-green{background:#22c55e;border-color:#22c55e;}
+  .ludo-cell.yard-yellow{background:#eab308;border-color:#eab308;}
+  .ludo-cell.yard-blue{background:#3b82f6;border-color:#3b82f6;}
+  .ludo-cell.home-red{background:#fca5a5;} .ludo-cell.home-green{background:#86efac;}
+  .ludo-cell.home-yellow{background:#fde047;} .ludo-cell.home-blue{background:#93c5fd;}
+  .ludo-cell.start-red{background:#ef4444;} .ludo-cell.start-green{background:#22c55e;}
+  .ludo-cell.start-yellow{background:#eab308;} .ludo-cell.start-blue{background:#3b82f6;}
+  .ludo-yard-inner{position:absolute;width:26.66%;height:26.66%;background:#fff;
+    border-radius:12%;box-shadow:inset 0 0 0 1px #e2e8f0;}
+  .ludo-yard-inner .ring{position:absolute;width:30%;height:30%;border-radius:50%;
+    border:2px solid;background:#fff;}
+  .ludo-center{position:absolute;left:40%;top:40%;width:20%;height:20%;
+    background:conic-gradient(from 45deg,#22c55e 0 25%,#eab308 0 50%,#3b82f6 0 75%,#ef4444 0);
+    border:1px solid #cbd5e1;}
+  .ludo-token{position:absolute;width:5.4%;aspect-ratio:1;border-radius:50%;
+    border:2px solid #fff;padding:0;cursor:default;z-index:3;
+    box-shadow:0 1px 3px rgba(0,0,0,.45),inset 0 -2px 3px rgba(0,0,0,.25);}
+  .ludo-token::after{content:'';position:absolute;inset:28%;border-radius:50%;
+    background:rgba(255,255,255,.9);}
+  .ludo-token.red{background:radial-gradient(circle at 35% 30%,#fca5a5,#dc2626);}
+  .ludo-token.yellow{background:radial-gradient(circle at 35% 30%,#fef08a,#ca8a04);}
+  .ludo-token.movable{cursor:pointer;z-index:4;
+    animation:ludo-pulse .7s ease-in-out infinite alternate;}
+  @keyframes ludo-pulse{from{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--green);}
+    to{box-shadow:0 0 0 2px #fff,0 0 0 8px var(--green);}}
+  .ludo-dice-row{display:flex;align-items:center;justify-content:center;gap:14px;
+    margin-top:10px;}
+  .ludo-dice{width:54px;height:54px;border-radius:12px;border:2px solid #334155;
+    background:#fff;cursor:pointer;position:relative;padding:0;flex:0 0 auto;
+    box-shadow:0 3px 8px rgba(0,0,0,.25);}
+  .ludo-dice:disabled{cursor:default;opacity:.75;}
+  .ludo-dice.rolling{animation:ludo-roll .5s ease;}
+  @keyframes ludo-roll{0%{transform:rotate(0) scale(1);}
+    30%{transform:rotate(160deg) scale(1.15);}
+    60%{transform:rotate(300deg) scale(.92);}100%{transform:rotate(360deg) scale(1);}}
+  .ludo-dice .pip{position:absolute;width:11px;height:11px;border-radius:50%;
+    background:#1e293b;transform:translate(-50%,-50%);}
+  .ludo-event{color:var(--muted);font-size:13px;font-weight:600;min-height:18px;
+    margin-top:6px;}
   /* Composer bar: dark Next pill | message input | round send button,
      all inside one white rounded bar pinned above the keyboard. */
   .composer{display:flex;gap:6px;align-items:center;background:var(--card);
@@ -576,6 +628,7 @@
   footer .nowrap{white-space:nowrap;}
   footer .footer-links{margin-top:2px;font-size:13px;}
   footer .footer-about{margin-top:2px;font-size:13px;}
+  body.chat-open .toast{bottom:92px;} /* above the composer, never covering it */
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);
     color:var(--bg);padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;
     box-shadow:0 6px 20px rgba(0,0,0,.2);z-index:50;max-width:90vw;text-align:center;}
@@ -974,7 +1027,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-29-in-chat-games';
+const FRONTEND_VERSION = '2026-12-29-ludo';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -3306,6 +3359,7 @@ function showBanner(text, buttons) {
     const btn = document.createElement('button');
     btn.className = 'btn' + (b.primary ? '' : ' secondary');
     btn.textContent = b.label;
+    btn.addEventListener('pointerdown', (e) => e.preventDefault());
     btn.onclick = b.fn;
     row.appendChild(btn);
   });
@@ -3408,7 +3462,7 @@ function showChatOverCard() {
 }
 
 
-// ---------- in-chat games (Tic-Tac-Toe / Connect 4) ----------
+// ---------- in-chat games (Tic-Tac-Toe / Connect 4 / Ludo) ----------
 // Website only: the server refuses with game_unavailable when the
 // partner is on Telegram/Messenger. Rules are shown in English at the
 // top of the panel when the game opens, then play begins; chat keeps
@@ -3420,12 +3474,187 @@ const GAME_RULES = {
   connect4: 'Rules: take turns dropping a disc into a column; it falls ' +
     'to the lowest empty slot. The first to connect 4 of their discs ' +
     'in a row — across, down or diagonally — wins.',
+  ludo: 'Rules: roll a 6 to bring a token out. Move around the board ' +
+    'and up your colour lane into the centre. Landing on a stranger\'s ' +
+    'token sends it back home; star squares are safe. Rolling a 6, ' +
+    'capturing, or reaching home gives an extra turn. First to bring ' +
+    'all 4 tokens home wins.',
 };
 function clearGame() {
   gameState = null;
   const slot = $('game-slot');
   if (slot) slot.innerHTML = '';
 }
+
+// Ludo board geometry: 52-square main track (row, col) on a 15x15
+// board, starting at Red's start square and going clockwise.
+const LUDO_TRACK = (() => {
+  const t = [];
+  for (let c = 1; c <= 5; c++) t.push([6, c]);
+  for (let r = 5; r >= 0; r--) t.push([r, 6]);
+  t.push([0, 7], [0, 8]);
+  for (let r = 1; r <= 5; r++) t.push([r, 8]);
+  for (let c = 9; c <= 14; c++) t.push([6, c]);
+  t.push([7, 14], [8, 14]);
+  for (let c = 13; c >= 9; c--) t.push([8, c]);
+  for (let r = 9; r <= 14; r++) t.push([r, 8]);
+  t.push([14, 7], [14, 6]);
+  for (let r = 13; r >= 9; r--) t.push([r, 6]);
+  for (let c = 5; c >= 0; c--) t.push([8, c]);
+  t.push([7, 0], [6, 0]);
+  return t;
+})();
+const LUDO_START_IDX = { red: 0, yellow: 26 };
+const LUDO_HOME = {
+  red: [[7,1],[7,2],[7,3],[7,4],[7,5]],
+  yellow: [[7,13],[7,12],[7,11],[7,10],[7,9]],
+};
+const LUDO_YARD = {
+  red: [[1.5,1.5],[1.5,3.5],[3.5,1.5],[3.5,3.5]],
+  yellow: [[10.5,10.5],[10.5,12.5],[12.5,10.5],[12.5,12.5]],
+};
+function ludoCoord(color, pos, tokenIdx) {
+  if (pos === -1) return LUDO_YARD[color][tokenIdx];
+  if (pos === 56) return [7, 7];
+  if (pos >= 51) return LUDO_HOME[color][pos - 51];
+  return LUDO_TRACK[(LUDO_START_IDX[color] + pos) % 52];
+}
+let lastLudoDiceSig = '';
+function renderLudo(panel, state) {
+  const wrap = document.createElement('div');
+  wrap.className = 'ludo-wrap';
+  const grid = document.createElement('div');
+  grid.className = 'ludo-grid';
+  const safeAbs = new Set([8, 21, 34, 47]);
+  const safeCells = new Set([...safeAbs].map((i) => LUDO_TRACK[i].join(',')));
+  for (let r = 0; r < 15; r++) {
+    for (let c = 0; c < 15; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'ludo-cell';
+      if (r < 6 && c < 6) cell.classList.add('yard-red');
+      else if (r < 6 && c > 8) cell.classList.add('yard-green');
+      else if (r > 8 && c > 8) cell.classList.add('yard-yellow');
+      else if (r > 8 && c < 6) cell.classList.add('yard-blue');
+      else if (r === 7 && c >= 1 && c <= 5) cell.classList.add('home-red');
+      else if (c === 7 && r >= 1 && r <= 5) cell.classList.add('home-green');
+      else if (r === 7 && c >= 9 && c <= 13) cell.classList.add('home-yellow');
+      else if (c === 7 && r >= 9 && r <= 13) cell.classList.add('home-blue');
+      else if (r === 6 && c === 1) cell.classList.add('start-red');
+      else if (r === 1 && c === 8) cell.classList.add('start-green');
+      else if (r === 8 && c === 13) cell.classList.add('start-yellow');
+      else if (r === 13 && c === 6) cell.classList.add('start-blue');
+      if (safeCells.has(r + ',' + c)) cell.textContent = '★';
+      grid.appendChild(cell);
+    }
+  }
+  wrap.appendChild(grid);
+  // White inner yard boxes with token rings (all four corners).
+  [['red', '6.66%', '6.66%'], ['green', '66.66%', '6.66%'],
+   ['yellow', '66.66%', '66.66%'], ['blue', '6.66%', '66.66%']]
+    .forEach(([color, left, top]) => {
+      const inner = document.createElement('div');
+      inner.className = 'ludo-yard-inner';
+      inner.style.left = left; inner.style.top = top;
+      const ringColor = { red: '#ef4444', green: '#22c55e',
+        yellow: '#eab308', blue: '#3b82f6' }[color];
+      [[12, 12], [58, 12], [12, 58], [58, 58]].forEach(([x, y]) => {
+        const ring = document.createElement('span');
+        ring.className = 'ring';
+        ring.style.left = x + '%'; ring.style.top = y + '%';
+        ring.style.borderColor = ringColor;
+        inner.appendChild(ring);
+      });
+      wrap.appendChild(inner);
+    });
+  const center = document.createElement('div');
+  center.className = 'ludo-center';
+  wrap.appendChild(center);
+  // Tokens (yours + stranger's), offset when sharing a square.
+  const yourColor = state.yourMark;
+  const partnerColor = yourColor === 'red' ? 'yellow' : 'red';
+  const placed = {};
+  const addTokens = (tokens, color, mine) => {
+    tokens.forEach((pos, i) => {
+      const [r, c] = ludoCoord(color, pos, i);
+      const key = r + ',' + c;
+      const n = placed[key] = (placed[key] || 0) + 1;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ludo-token ' + color;
+      const movable = mine && state.status === 'playing' && state.yourTurn
+        && state.ludo && state.ludo.movable.includes(i);
+      if (movable) btn.classList.add('movable');
+      btn.disabled = !movable;
+      btn.setAttribute('aria-label',
+        (mine ? 'Your' : "Stranger's") + ' ' + color + ' token ' + (i + 1));
+      btn.style.left = 'calc(' + ((c + 0.5) / 15 * 100) + '% - 2.7%)';
+      btn.style.top = 'calc(' + ((r + 0.5) / 15 * 100) + '% - 2.7%)';
+      if (n > 1) {
+        btn.style.transform = 'translate(' + ((n % 2) * 45 - 22) + '%,'
+          + (Math.floor((n - 1) / 2) * 45 - 22) + '%) scale(.82)';
+      }
+      btn.addEventListener('pointerdown', (e) => e.preventDefault());
+      btn.onclick = () => send({ type: 'game_move', token: i });
+      wrap.appendChild(btn);
+    });
+  };
+  if (state.ludo) {
+    addTokens(state.ludo.tokens.partner, partnerColor, false);
+    addTokens(state.ludo.tokens.you, yourColor, true);
+  }
+  panel.appendChild(wrap);
+  // Dice row + event line.
+  const row = document.createElement('div');
+  row.className = 'ludo-dice-row';
+  const dice = document.createElement('button');
+  dice.type = 'button';
+  dice.className = 'ludo-dice';
+  const value = state.ludo ? state.ludo.dice : null;
+  const pipMap = { 1: [[50,50]], 2: [[28,28],[72,72]],
+    3: [[25,25],[50,50],[75,75]], 4: [[28,28],[72,28],[28,72],[72,72]],
+    5: [[25,25],[75,25],[50,50],[25,75],[75,75]],
+    6: [[28,22],[72,22],[28,50],[72,50],[28,78],[72,78]] };
+  (pipMap[value] || []).forEach(([x, y]) => {
+    const pip = document.createElement('span');
+    pip.className = 'pip';
+    pip.style.left = x + '%'; pip.style.top = y + '%';
+    dice.appendChild(pip);
+  });
+  if (!value) dice.textContent = '🎲';
+  const canRoll = state.status === 'playing' && state.yourTurn
+    && state.ludo && state.ludo.phase === 'roll';
+  dice.disabled = !canRoll;
+  dice.setAttribute('aria-label', canRoll ? 'Roll the dice' : 'Dice');
+  const sig = [value, state.ludo && state.ludo.phase, state.yourTurn].join('|');
+  if (value && sig !== lastLudoDiceSig) dice.classList.add('rolling');
+  lastLudoDiceSig = sig;
+  dice.addEventListener('pointerdown', (e) => e.preventDefault());
+  dice.onclick = () => {
+    dice.classList.remove('rolling');
+    void dice.offsetWidth; // restart animation
+    dice.classList.add('rolling');
+    dice.disabled = true;
+    send({ type: 'game_roll' });
+  };
+  row.appendChild(dice);
+  panel.appendChild(row);
+  const ev = document.createElement('div');
+  ev.className = 'ludo-event';
+  const e = state.ludo && state.ludo.lastEvent;
+  if (e && state.status === 'playing') {
+    const who = e.by === 'you' ? 'You' : 'Stranger';
+    ev.textContent = {
+      capture: '💥 ' + who + ' captured a token! Extra turn.',
+      home: '🏠 ' + who + ' brought a token home! Extra turn.',
+      six: '🎲 ' + who + ' rolled a 6 — extra turn!',
+      no_move: who + ' rolled ' + value + ' — no move possible.',
+      three_sixes: who + ' rolled three 6s — turn skipped!',
+      roll: '', move: '',
+    }[e.type] || '';
+  }
+  panel.appendChild(ev);
+}
+
 function renderGame(state) {
   gameState = state;
   const slot = $('game-slot');
@@ -3448,33 +3677,42 @@ function renderGame(state) {
   if (state.status === 'finished') {
     status.textContent = state.draw ? "🤝 It's a draw!"
       : state.winner === 'you' ? '🏆 You win!' : 'Stranger wins this time.';
+  } else if (state.game === 'ludo') {
+    status.textContent = !state.yourTurn ? "Stranger's turn…"
+      : state.ludo && state.ludo.phase === 'move'
+        ? 'You rolled ' + state.ludo.dice + ' — tap a glowing token'
+        : 'Your turn — tap the dice 🎲';
   } else {
     status.textContent = state.yourTurn ? 'Your turn' : "Stranger's turn…";
   }
   panel.appendChild(status);
-  const board = document.createElement('div');
-  board.className = 'game-board ' + (state.game === 'tictactoe' ? 'ttt' : 'c4');
-  state.board.forEach((cell, i) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'game-cell';
-    if (state.game === 'tictactoe') {
-      btn.textContent = cell || '';
-      if (cell) btn.classList.add('mark-' + cell.toLowerCase());
-      btn.setAttribute('aria-label', 'Square ' + (i + 1) + (cell ? ' ' + cell : ' empty'));
-    } else {
-      if (cell) btn.classList.add('disc-' + cell);
-      btn.setAttribute('aria-label', 'Column ' + ((i % 7) + 1));
-    }
-    if (state.winLine && state.winLine.includes(i)) btn.classList.add('win');
-    const playable = state.status === 'playing' && state.yourTurn
-      && (state.game === 'connect4' || !cell);
-    btn.disabled = !playable;
-    btn.onclick = () => send({ type: 'game_move',
-      cell: state.game === 'tictactoe' ? i : i % 7 });
-    board.appendChild(btn);
-  });
-  panel.appendChild(board);
+  if (state.game === 'ludo') {
+    renderLudo(panel, state);
+  } else {
+    const board = document.createElement('div');
+    board.className = 'game-board ' + (state.game === 'tictactoe' ? 'ttt' : 'c4');
+    state.board.forEach((cell, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'game-cell';
+      if (state.game === 'tictactoe') {
+        btn.textContent = cell || '';
+        if (cell) btn.classList.add('mark-' + cell.toLowerCase());
+        btn.setAttribute('aria-label', 'Square ' + (i + 1) + (cell ? ' ' + cell : ' empty'));
+      } else {
+        if (cell) btn.classList.add('disc-' + cell);
+        btn.setAttribute('aria-label', 'Column ' + ((i % 7) + 1));
+      }
+      if (state.winLine && state.winLine.includes(i)) btn.classList.add('win');
+      const playable = state.status === 'playing' && state.yourTurn
+        && (state.game === 'connect4' || !cell);
+      btn.disabled = !playable;
+      btn.onclick = () => send({ type: 'game_move',
+        cell: state.game === 'tictactoe' ? i : i % 7 });
+      board.appendChild(btn);
+    });
+    panel.appendChild(board);
+  }
   const actions = document.createElement('div');
   actions.className = 'game-actions';
   const mkBtn = (label, primary, fn) => {
@@ -3482,6 +3720,7 @@ function renderGame(state) {
     b.type = 'button';
     b.className = 'btn' + (primary ? '' : ' secondary');
     b.textContent = label;
+    b.addEventListener('pointerdown', (e) => e.preventDefault());
     b.onclick = fn;
     actions.appendChild(b);
     return b;
@@ -3527,6 +3766,7 @@ function showModal(title, text, buttons, inputPlaceholder, onInput) {
     const btn = document.createElement('button');
     btn.className = 'btn' + (b.primary ? '' : b.danger ? ' danger' : ' secondary');
     btn.textContent = b.label;
+    if (!input) btn.addEventListener('pointerdown', (e) => e.preventDefault());
     btn.onclick = () => { const v = input ? input.value.trim() : null; closeModal(); b.fn(v); };
     row.appendChild(btn);
   });
@@ -3836,6 +4076,12 @@ function openChatMenu() {
   $('chat-menu').classList.remove('hidden');
   $('btn-chat-menu').setAttribute('aria-expanded', 'true');
 }
+[$('btn-chat-menu'),
+  ...document.querySelectorAll('#chat-menu .menu-item')]
+  .forEach((el) => el.addEventListener('pointerdown', (e) => {
+    if (e.target.closest && e.target.closest('#menu-dark-row')) return;
+    e.preventDefault(); // keep composer focus -> keyboard stays open
+  }));
 $('btn-chat-menu').onclick = (e) => {
   e.stopPropagation();
   if ($('chat-menu').classList.contains('hidden')) openChatMenu();
@@ -3921,6 +4167,7 @@ $('menu-game').onclick = () => {
     'working while you play.', [
     { label: 'Tic-Tac-Toe', primary: true, fn: () => send({ type: 'game_invite', game: 'tictactoe' }) },
     { label: 'Connect 4', primary: true, fn: () => send({ type: 'game_invite', game: 'connect4' }) },
+    { label: 'Ludo', primary: true, fn: () => send({ type: 'game_invite', game: 'ludo' }) },
     { label: 'Cancel', fn: () => {} },
   ]);
 };
