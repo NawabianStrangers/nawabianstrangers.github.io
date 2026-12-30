@@ -589,6 +589,27 @@
   .chess-piece{font-size:clamp(24px,8.5vw,40px);line-height:1;pointer-events:none;}
   .chess-piece.white{color:#fff;text-shadow:0 0 2px #000,0 2px 2px rgba(0,0,0,.6);}
   .chess-piece.black{color:#111;text-shadow:0 1px 1px rgba(255,255,255,.35);}
+  /* Dots & Boxes: 5x5 boxes, 6x6 dots, full panel width. */
+  .game-panel.dots-panel{padding:8px 10px 6px;margin-top:4px;}
+  .dots-panel .game-status{margin-bottom:2px;}
+  .dots-panel .ludo-player-row{margin:2px;}
+  .dots-panel .ludo-player-row.opponent{justify-content:flex-end;}
+  .dots-panel .ludo-player-row.own{justify-content:flex-start;padding:2px 2px 0;margin-top:2px;}
+  .dots-wrap{position:relative;width:min(100%,400px);aspect-ratio:1;margin:0 auto;
+    background:var(--bg);border:1.5px solid var(--line);border-radius:12px;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;}
+  .dots-box{position:absolute;border-radius:6px;}
+  .dots-box.red{background:rgba(232,38,45,.28);}
+  .dots-box.blue{background:rgba(37,99,235,.28);}
+  .dots-dot{position:absolute;width:11px;height:11px;border-radius:50%;
+    background:var(--ink);transform:translate(-50%,-50%);z-index:3;pointer-events:none;}
+  .dots-line{position:absolute;border:none;background:transparent;padding:0;cursor:pointer;z-index:2;}
+  .dots-line .bar{position:absolute;border-radius:99px;background:var(--line);}
+  .dots-line.h .bar{left:3px;right:3px;top:50%;height:5px;transform:translateY(-50%);}
+  .dots-line.v .bar{top:3px;bottom:3px;left:50%;width:5px;transform:translateX(-50%);}
+  .dots-line.red .bar{background:#e8262d;} .dots-line.blue .bar{background:#2563eb;}
+  .dots-line.last .bar{box-shadow:0 0 0 2px rgba(250,204,21,.85);}
+  .dots-line:disabled{cursor:default;}
   /* Ludo board (classic board style, owner's reference): blue TL,
      red TR, yellow BL, green BR yards, white inner boxes, solid
      home lanes, star safe squares, arrows, pawn tokens. */
@@ -1139,7 +1160,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-30-rematch-single-notice';
+const FRONTEND_VERSION = '2026-12-30-dots-boxes';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -4243,6 +4264,77 @@ function renderGuti(panel, state) {
     16 - (state.guti ? state.guti.counts.partner : 16)));
   panel.appendChild(ownRow);
 }
+function renderDots(panel, state) {
+  const yourColor = state.yourMark; // blue | red
+  const partnerColor = yourColor === 'red' ? 'blue' : 'red';
+  const scores = state.dots ? state.dots.scores : { you: 0, partner: 0 };
+  const oppRow = document.createElement('div');
+  oppRow.className = 'ludo-player-row opponent';
+  oppRow.appendChild(boardChip(partnerColor, 'Stranger', scores.partner));
+  panel.appendChild(oppRow);
+  const wrap = document.createElement('div');
+  wrap.className = 'dots-wrap';
+  // Dots inset 8%..92% so edge lines have full tap room.
+  const pos = (i) => 8 + i * (84 / 5);
+  state.board.forEach((v, bi) => {
+    if (!v) return;
+    const r = Math.floor(bi / 5), c = bi % 5;
+    const box = document.createElement('div');
+    box.className = 'dots-box ' + v;
+    box.style.left = pos(c) + '%'; box.style.top = pos(r) + '%';
+    box.style.width = (84 / 5) + '%'; box.style.height = (84 / 5) + '%';
+    wrap.appendChild(box);
+  });
+  const mkLine = (edge, idx, owner) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dots-line ' + edge + (owner ? ' ' + owner : '');
+    if (state.dots && state.dots.lastLine
+        && state.dots.lastLine.edge === edge
+        && state.dots.lastLine.index === idx) btn.classList.add('last');
+    const bar = document.createElement('span'); bar.className = 'bar';
+    btn.appendChild(bar);
+    if (edge === 'h') { // idx = row(0..5)*5 + col(0..4)
+      const r = Math.floor(idx / 5), c = idx % 5;
+      btn.style.left = pos(c) + '%'; btn.style.top = 'calc(' + pos(r) + '% - 15px)';
+      btn.style.width = (84 / 5) + '%'; btn.style.height = '30px';
+    } else { // idx = row(0..4)*6 + col(0..5)
+      const r = Math.floor(idx / 6), c = idx % 6;
+      btn.style.left = 'calc(' + pos(c) + '% - 15px)'; btn.style.top = pos(r) + '%';
+      btn.style.width = '30px'; btn.style.height = (84 / 5) + '%';
+    }
+    btn.disabled = !!owner || state.status !== 'playing' || !state.yourTurn;
+    btn.setAttribute('aria-label', (edge === 'h' ? 'Horizontal' : 'Vertical')
+      + ' line ' + (idx + 1) + (owner ? ' ' + owner : ''));
+    btn.addEventListener('pointerdown', blurComposerForGame);
+    btn.onclick = () => {
+      // Claim (box completes) gets the home chime, else a hop.
+      const h = state.dots.h.slice(), v = state.dots.v.slice();
+      (edge === 'h' ? h : v)[idx] = yourColor;
+      let claim = false;
+      for (let r = 0; r < 5 && !claim; r++) for (let c = 0; c < 5; c++) {
+        if (!state.board[r*5+c] && h[r*5+c] && h[(r+1)*5+c]
+            && v[r*6+c] && v[r*6+c+1]) { claim = true; break; }
+      }
+      ludoPlaySound(claim ? 'home' : 'hop');
+      send({ type: 'game_move', edge, index: idx });
+    };
+    wrap.appendChild(btn);
+  };
+  (state.dots ? state.dots.h : []).forEach((o, i) => mkLine('h', i, o));
+  (state.dots ? state.dots.v : []).forEach((o, i) => mkLine('v', i, o));
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) {
+    const dot = document.createElement('span');
+    dot.className = 'dots-dot';
+    dot.style.left = pos(c) + '%'; dot.style.top = pos(r) + '%';
+    wrap.appendChild(dot);
+  }
+  panel.appendChild(wrap);
+  const ownRow = document.createElement('div');
+  ownRow.className = 'ludo-player-row own';
+  ownRow.appendChild(boardChip(yourColor, 'You', scores.you));
+  panel.appendChild(ownRow);
+}
 const CHESS_GLYPH = { K:'♚', Q:'♛', R:'♜', B:'♝', N:'♞', P:'♟' };
 function renderChess(panel, state) {
   const yourColor = state.yourMark; // white | black
@@ -4366,12 +4458,12 @@ function renderGame(state) {
   // the only notice, so those still render.
   if (state.status === 'finished' && state.partnerRematchRequested
       && !state.rematchRequested
-      && ['ludo', 'guti16', 'chess'].includes(state.game)) return;
+      && ['ludo', 'guti16', 'chess', 'dotsboxes'].includes(state.game)) return;
   const panel = document.createElement('div');
   panel.className = 'game-panel'
-    + (state.game === 'guti16' ? ' guti-panel' : '');
+    + (state.game === 'guti16' ? ' guti-panel' : state.game === 'dotsboxes' ? ' dots-panel' : '');
   const isLudo = state.game === 'ludo';
-  const isBoard = state.game === 'guti16' || state.game === 'chess';
+  const isBoard = state.game === 'guti16' || state.game === 'chess' || state.game === 'dotsboxes';
   const closeGameNow = () => { send({ type: 'game_close' }); clearGame(); };
   {
     // Heading for EVERY game: drawn speaker left, title centre,
@@ -4480,12 +4572,13 @@ function renderGame(state) {
     const yourColor = state.yourMark;
     const partnerColor = state.game === 'chess'
       ? (yourColor === 'white' ? 'black' : 'white')
-      : state.game === 'guti16'
+      : state.game === 'guti16' || state.game === 'dotsboxes'
         ? (yourColor === 'red' ? 'blue' : 'red')
         : (yourColor === 'red' ? 'yellow' : 'red');
     const pts = (who) => state.ludo && state.ludo.points ? state.ludo.points[who]
       : state.guti ? 16 - state.guti.counts[who === 'you' ? 'partner' : 'you']
-      : state.chess ? state.chess.captured[who] : 0;
+      : state.chess ? state.chess.captured[who]
+      : state.dots ? state.dots.scores[who] : 0;
     scoreRow.appendChild(ludoPlayerChip(yourColor, 'You', pts('you')));
     scoreRow.appendChild(ludoPlayerChip(partnerColor, 'Stranger', pts('partner')));
     end.append(trophy, winText, scoreRow);
@@ -4509,6 +4602,8 @@ function renderGame(state) {
     renderGuti(panel, state);
   } else if (state.game === 'chess') {
     renderChess(panel, state);
+  } else if (state.game === 'dotsboxes') {
+    renderDots(panel, state);
   } else {
     const board = document.createElement('div');
     board.className = 'game-board ' + (state.game === 'tictactoe' ? 'ttt' : 'c4');
@@ -5053,6 +5148,18 @@ const GAME_ICONS = {
     + '<circle cx="19" cy="42" r="2.4" fill="#1d4ed8" stroke="none"/>'
     + '<circle cx="24" cy="42" r="2.4" fill="#1d4ed8" stroke="none"/>'
     + '<circle cx="29" cy="42" r="2.4" fill="#1d4ed8" stroke="none"/></svg>',
+  dotsboxes: '<svg viewBox="0 0 48 48" fill="none" stroke="#0e7a5f" stroke-width="3" stroke-linecap="round">'
+    + '<path d="M10 10h14M10 10v14M24 10v14M10 24h14"/>'
+    + '<rect x="11" y="11" width="12" height="12" fill="rgba(37,99,235,.3)" stroke="none"/>'
+    + '<circle cx="10" cy="10" r="2.6" fill="#111827" stroke="none"/>'
+    + '<circle cx="24" cy="10" r="2.6" fill="#111827" stroke="none"/>'
+    + '<circle cx="38" cy="10" r="2.6" fill="#111827" stroke="none"/>'
+    + '<circle cx="10" cy="24" r="2.6" fill="#111827" stroke="none"/>'
+    + '<circle cx="24" cy="24" r="2.6" fill="#111827" stroke="none"/>'
+    + '<circle cx="38" cy="24" r="2.6" fill="#111827" stroke="none"/>'
+    + '<circle cx="10" cy="38" r="2.6" fill="#111827" stroke="none"/>'
+    + '<circle cx="24" cy="38" r="2.6" fill="#111827" stroke="none"/>'
+    + '<circle cx="38" cy="38" r="2.6" fill="#111827" stroke="none"/></svg>',
   chess: '<svg viewBox="0 0 48 48" fill="none" stroke="#0e7a5f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M15 41v-6c0-4 2-6.5 4.5-8.5L15 21l5.5-9 3.5 3.5L29 12c4 2 6.5 6 6.5 10.5L30 26h-5.5L27 34v7z"/>'
     + '<path d="M12 41h24"/><circle cx="26" cy="18" r="1.8" fill="#0e7a5f" stroke="none"/></svg>',
@@ -5080,6 +5187,7 @@ $('menu-game').onclick = () => {
     { label: 'Ludo', icon: GAME_ICONS.ludo, fn: () => send({ type: 'game_invite', game: 'ludo' }) },
     { label: '16 Guti', icon: GAME_ICONS.guti16, fn: () => send({ type: 'game_invite', game: 'guti16' }) },
     { label: 'Chess', icon: GAME_ICONS.chess, fn: () => send({ type: 'game_invite', game: 'chess' }) },
+    { label: 'Dots & Boxes', icon: GAME_ICONS.dotsboxes, fn: () => send({ type: 'game_invite', game: 'dotsboxes' }) },
     { label: 'Cancel', fn: () => {} },
   ]);
   if (kbOpen) setTimeout(openPicker, 300); else openPicker();
