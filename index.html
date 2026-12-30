@@ -1139,7 +1139,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-30-game-invite-heal';
+const FRONTEND_VERSION = '2026-12-30-rematch-single-notice';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -4358,6 +4358,15 @@ function renderGame(state) {
   const slot = $('game-slot');
   slot.innerHTML = '';
   if (!state) return;
+  // Single rematch notice (owner 2026-12-30): for Ludo/16 Guti/Chess
+  // the partner's rematch request arrives as an Accept/Decline card,
+  // so a finished-state render must NOT also draw the end panel
+  // (that was the duplicate: end panel + rematch card together).
+  // Tic-Tac-Toe/Connect 4 rematch is mutual and the panel itself is
+  // the only notice, so those still render.
+  if (state.status === 'finished' && state.partnerRematchRequested
+      && !state.rematchRequested
+      && ['ludo', 'guti16', 'chess'].includes(state.game)) return;
   const panel = document.createElement('div');
   panel.className = 'game-panel'
     + (state.game === 'guti16' ? ' guti-panel' : '');
