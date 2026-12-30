@@ -1139,7 +1139,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-30-games-batch-fixes';
+const FRONTEND_VERSION = '2026-12-30-game-invite-heal';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -1351,7 +1351,8 @@ let stopped = false;           // banned or replaced by another tab: no reconnec
 let activeSavedChat = null;    // {id, roomId, active} chat marked for whole-chat saving
 let banInfo = null;            // enforcement data while the ban page is shown
 let banCountdownTimer = null;
-let gameState = null;          // in-chat game (server state) or null  // 1s ticker for the ban page countdown
+let gameState = null;          // in-chat game (server state) or null
+let pendingGameSends = [];     // game invite/accept/close tapped while socket down; flushed on reconnect
 
 const $ = (id) => document.getElementById(id);
 const views = ['home', 'rules', 'chat', 'saved', 'ban', 'maintenance'];
@@ -1535,6 +1536,7 @@ function connect() {
     reconnectDelay = 1000;
     clearTimeout(disconnectNoticeTimer);
     send({ type: 'hello', clientId: getClientId(), version: FRONTEND_VERSION });
+    flushPendingGameSends(); // invite/accept tapped while down reaches server now
     flushSeen(); // receipts held while the socket was down
   };
   ws.onmessage = (ev) => {
@@ -1583,8 +1585,28 @@ document.addEventListener('visibilitychange', () => {
   flushSeen(); // back in the browser: partner's "Sent" flips to "Seen"
 });
 window.addEventListener('online', () => { if (!wsReady) connect(); });
+const GAME_SEND_TYPES = new Set(['game_invite', 'game_invite_response',
+  'game_rematch', 'game_rematch_response', 'game_close']);
 function send(obj) {
-  if (ws && wsReady) ws.send(JSON.stringify(obj));
+  if (ws && wsReady) { ws.send(JSON.stringify(obj)); return; }
+  // A game invite/Accept tapped while the socket is reconnecting
+  // used to vanish silently: banner cleared, no board either side,
+  // and the pending invite wedged the chat (owner 2026-12-30).
+  // Hold it briefly and flush right after hello on reconnect;
+  // the server heals anything stale (expired / already playing).
+  if (obj && GAME_SEND_TYPES.has(obj.type)) {
+    pendingGameSends = pendingGameSends.filter((x) => x.obj.type !== obj.type);
+    pendingGameSends.push({ obj, roomId: currentRoomId, at: Date.now() });
+  }
+}
+function flushPendingGameSends() {
+  const held = pendingGameSends;
+  pendingGameSends = [];
+  held.forEach((x) => {
+    if (Date.now() - x.at > 60000) return;
+    if (x.roomId && currentRoomId && x.roomId !== currentRoomId) return;
+    if (ws && wsReady) ws.send(JSON.stringify(x.obj));
+  });
 }
 
 // Tell the server I received these partner messages, so their status
@@ -1713,7 +1735,7 @@ function handle(msg) {
         // The ended chat stays on screen and the server keeps a
         // short-lived snapshot, so Report/Block still work here.
         chatEndedPartner = wasInChat;
-        hideTyping(); clearBanner(); removeStayCard(); clearDraft(); updateComposer();
+        hideTyping(); clearBanner(); removeStayCard(); clearGame(); clearDraft(); updateComposer();
         if (wasInChat) {
           systemMsg('The connection was lost and the chat has ended.', false, true);
           showChatOverCard();
@@ -1937,8 +1959,12 @@ function handle(msg) {
       // Everything of theirs in history is now in front of me (or held
       // until the tab is visible again): their "Sent" becomes "Seen".
       sendSeen((msg.history || []).filter((m) => !m.mine).map((m) => m.id));
+      // Server is authoritative: no game in the resume snapshot
+      // means no panel, even on a same-room resume (a stale local
+      // board must not block Play a game). A pending invite banner
+      // is re-sent by the server right after this matched.
       if (msg.game) renderGame(msg.game);
-      else if (!sameRoomResume) clearGame();
+      else clearGame();
       syncSavedChat();
       refreshStatusLabel();
       maybeShowStayCard();
@@ -2205,6 +2231,10 @@ function handle(msg) {
     case 'game_invite_declined':
       toast('The stranger declined the ' + msg.name + ' game.');
       break;
+    case 'game_invite_expired':
+      clearBanner();
+      toast('The game invite expired. You can invite again.');
+      break;
     case 'game_rematch_invite_received':
       clearGame(); // single notice for every game: end panel closes,
       // only the Accept/Decline card stays (owner 2026-12-30)
@@ -2224,6 +2254,7 @@ function handle(msg) {
       break;
     case 'game_closed':
       if (msg.byPartner) toast('Stranger closed the game.');
+      clearBanner();
       clearGame();
       break;
 
@@ -5022,6 +5053,9 @@ $('menu-game').onclick = () => {
   closeChatMenu();
   if (!inChat) { toast('Games can only be played while you are connected to someone.'); return; }
   if (gameState && gameState.status === 'playing') {
+    // Self-heal: state says playing but no panel on screen means
+    // re-open the board instead of only refusing a new game.
+    if (!$('game-slot').querySelector('.game-panel')) renderGame(gameState);
     toast('A game is already going on in this chat.');
     return;
   }
