@@ -1179,7 +1179,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-30-az-fixes';
+const FRONTEND_VERSION = '2026-12-30-no-giveup-board';
 // Telegram Mini App mode: opened from the bot (/game or an invite
 // card). Same page, game surface only; identity comes from
 // Telegram initData, validated by the server.
@@ -4751,14 +4751,8 @@ function renderGame(state) {
     if (state.game === 'guti16') renderGuti(panel, state);
     else if (state.game === 'chess') renderChess(panel, state);
     else renderDots(panel, state);
-    if (state.status === 'playing') {
-      mkBtn('Give up', false, () => showModal('Give up this game?',
-        'You will resign and the stranger will win this match.',
-        [{ label: 'Give up', danger: true,
-           fn: () => send({ type: 'game_giveup' }) },
-         { label: 'Cancel', fn: () => {} }]));
-      panel.appendChild(actions);
-    }
+    // No Give up button on Ludo/16 Guti/Chess/Dots & Boxes (owner
+    // direction); only Tic-Tac-Toe/Connect 4 keep it below.
   } else {
     const board = document.createElement('div');
     board.className = 'game-board ' + (state.game === 'tictactoe' ? 'ttt' : 'c4');
