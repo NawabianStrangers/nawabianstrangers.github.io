@@ -765,7 +765,9 @@
 
   .modal-bg{position:fixed;inset:0;background:rgba(16,32,25,.45);display:flex;
     align-items:center;justify-content:center;padding:20px;z-index:60;}
-  .modal{background:var(--card);border-radius:var(--radius);padding:20px;width:100%;max-width:400px;}
+  .modal{background:var(--card);border-radius:var(--radius);padding:20px;width:100%;max-width:400px;max-height:calc(100dvh - 40px);overflow-y:auto;}
+  @media (max-width:400px){.ludo-dice{width:48px;height:48px;border-radius:12px;}.ludo-player-row.own{padding:12px 12px 10px 2px;}.game-panel{padding:10px 8px;}}
+  body.miniapp #miniapp-status.connecting::before{content:'';display:inline-block;width:14px;height:14px;margin-right:8px;border-radius:50%;border:2px solid var(--green-soft);border-top-color:var(--green);animation:spin .9s linear infinite;vertical-align:-2px;}
   .modal h3{font-size:17px;margin-bottom:8px;}
   .modal p{font-size:14px;color:var(--muted);line-height:1.55;margin-bottom:14px;}
   .modal input{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;
@@ -1042,8 +1044,8 @@
         <span id="miniapp-status">Connecting…</span>
         <button class="btn" id="miniapp-play" type="button">Play a game</button>
       </div>
-      <div id="game-slot"></div>
       <div id="banner-slot"></div>
+      <div id="game-slot"></div>
       <div class="reply-bar hidden" id="reply-bar">
         <div class="rtext"><span class="rwho" id="reply-who"></span><span class="rsnip" id="reply-snip"></span></div>
         <button class="rx" id="reply-cancel" aria-label="Cancel reply">&#10005;</button>
@@ -1177,7 +1179,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-30-telegram-games';
+const FRONTEND_VERSION = '2026-12-30-az-fixes';
 // Telegram Mini App mode: opened from the bot (/game or an invite
 // card). Same page, game surface only; identity comes from
 // Telegram initData, validated by the server.
@@ -1405,7 +1407,10 @@ let activeSavedChat = null;    // {id, roomId, active} chat marked for whole-cha
 let banInfo = null;            // enforcement data while the ban page is shown
 let banCountdownTimer = null;
 let gameState = null;          // in-chat game (server state) or null
-let pendingGameSends = [];     // game invite/accept/close tapped while socket down; flushed on reconnect
+let pendingGameSends = [];
+let gameWaiting = null; // {name, rematch} persistent waiting banner
+let lastGameSeq = -1;
+let pendingNicknamePrompt = null;     // game invite/accept/close tapped while socket down; flushed on reconnect
 
 const $ = (id) => document.getElementById(id);
 const views = ['home', 'rules', 'chat', 'saved', 'ban', 'maintenance'];
@@ -1642,9 +1647,16 @@ function connect() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   if (!wsReady) connect();
-  flushSeen(); // back in the browser: partner's "Sent" flips to "Seen"
+  flushSeen(); requestGameSync();
 });
-window.addEventListener('online', () => { if (!wsReady) connect(); });
+window.addEventListener('online', () => { if (!wsReady) connect(); else requestGameSync(); });
+function requestGameSync() {
+  if (wsReady && (gameState || gameWaiting)) {
+    send({ type: 'game_sync', seq: lastGameSeq });
+  }
+}
+setInterval(requestGameSync, 4000);
+window.addEventListener('focus', () => { flushSeen(); requestGameSync(); });
 const GAME_SEND_TYPES = new Set(['game_invite', 'game_invite_response',
   'game_rematch', 'game_rematch_response', 'game_close']);
 function send(obj) {
@@ -1680,14 +1692,14 @@ function flushPendingGameSends() {
 function sendSeen(ids) {
   const list = (ids || []).filter((id) => typeof id === 'string' && id);
   if (!list.length) return;
-  if (document.hidden || !wsReady) {
+  if (document.hidden || !document.hasFocus() || !wsReady) {
     list.forEach((id) => { if (!pendingSeenIds.includes(id)) pendingSeenIds.push(id); });
     return;
   }
   send({ type: 'seen', ids: list });
 }
 function flushSeen() {
-  if (!pendingSeenIds.length || document.hidden || !wsReady) return;
+  if (!pendingSeenIds.length || document.hidden || !document.hasFocus() || !wsReady) return;
   const ids = pendingSeenIds;
   pendingSeenIds = [];
   send({ type: 'seen', ids });
@@ -1781,7 +1793,8 @@ function refreshStatusLabel() { refreshMetaLabels(); }
 
 function tgMiniAppStatus(text) {
   const el = $('miniapp-status');
-  if (el) el.textContent = text;
+  if (el) { el.textContent = text;
+    el.classList.toggle('connecting', /connecting/i.test(text)); }
   const btn = $('miniapp-play');
   if (btn) btn.disabled = !tgConnected;
 }
@@ -2335,7 +2348,11 @@ function handle(msg) {
       break;
 
     case 'game_invite_sent':
-      toast('Game invite sent. Waiting for the stranger to accept…');
+      gameWaiting = { name: msg.name || 'game', rematch: !!msg.rematch };
+      showBanner('Waiting for the stranger to accept the ' +
+        (msg.name || 'game') + (msg.rematch ? ' rematch' : ' game') + '…', [
+        { label: 'Cancel', fn: () => { send({ type: 'game_close' }); } },
+      ]);
       break;
     case 'game_invite_received':
       clearGame(); // single notice: never invite card + end panel together
@@ -2348,9 +2365,12 @@ function handle(msg) {
       ]);
       break;
     case 'game_invite_declined':
+      gameWaiting = null; clearBanner();
       toast('The stranger declined the ' + msg.name + ' game.');
+      if (gameState && gameState.status === 'finished') renderGame(gameState);
       break;
     case 'game_invite_expired':
+      gameWaiting = null;
       clearBanner();
       toast('The game invite expired. You can invite again.');
       break;
@@ -2368,11 +2388,20 @@ function handle(msg) {
     case 'game_unavailable':
       toast(msg.message || "Games can't be played in this chat.", 6000);
       break;
-    case 'game_state':
+    case 'game_state': {
+      const wasWaiting = !!gameWaiting;
+      gameWaiting = null;
+      if (wasWaiting) clearBanner();
       renderGame(msg.state);
+      if (wasWaiting && msg.state && msg.state.status === 'playing') {
+        toast(msg.state.name + ' started!');
+      }
       break;
+    }
     case 'game_closed':
       if (msg.byPartner) toast('Stranger closed the game.');
+      else if (!msg.sync && (gameState || gameWaiting)) toast('Game closed.');
+      gameWaiting = null;
       clearBanner();
       clearGame();
       break;
@@ -3769,7 +3798,11 @@ const GAME_RULES = {
     'in a row — across, down or diagonally — wins.',
 };
 function clearGame() {
-  gameState = null;
+  gameState = null; lastGameSeq = -1;
+  if (pendingNicknamePrompt) {
+    const q = pendingNicknamePrompt; pendingNicknamePrompt = null;
+    setTimeout(() => promptNickname(q.pairId, q.code), 300);
+  }
   prevLudoTokens = null; prevLudoSeq = -1; boardGameSel = null; boardWinSoundKey='';
   const slot = $('game-slot');
   if (slot) slot.innerHTML = '';
@@ -4269,7 +4302,11 @@ function renderLudo(panel, state) {
 let boardGameSel = null;
 let boardGameSelKey = '';
 let boardWinSoundKey = '';
-function boardChip(color, name, points) { return ludoPlayerChip(color, name, points); }
+function boardChip(color, name, points, label) {
+  const chip = ludoPlayerChip(color, name, points);
+  if (label) chip.querySelector('.pts').textContent = label + ' ' + (points || 0);
+  return chip;
+}
 function renderGuti(panel, state) {
   const yourColor = state.yourMark;
   const partnerColor = yourColor === 'red' ? 'blue' : 'red';
@@ -4342,7 +4379,8 @@ function renderGuti(panel, state) {
         const mv = dests.find((m) => m.to === i);
         ludoPlaySound(mv && mv.capture !== null && mv.capture !== undefined
           ? 'capture' : 'hop');
-        boardGameSel = null;
+        boardGameSel = (mv.capture !== null && mv.capture !== undefined)
+          ? mv.to : null; // chain capture stays selected
         send({ type: 'game_move', from: mv.from, to: mv.to });
       } else if (canPick) {
         // During a chain the capturing bead stays selected; tapping
@@ -4441,7 +4479,7 @@ function renderChess(panel, state) {
   const oppRow = document.createElement('div');
   oppRow.className = 'ludo-player-row opponent';
   oppRow.appendChild(boardChip(partnerColor, 'Stranger',
-    state.chess ? state.chess.captured.partner : 0));
+    state.chess ? state.chess.captured.partner : 0, 'Captured'));
   panel.appendChild(oppRow);
   const legal = (state.chess && state.chess.legalMoves) || [];
   if (!state.yourTurn) boardGameSel = null;
@@ -4502,7 +4540,7 @@ function renderChess(panel, state) {
   const ownRow = document.createElement('div');
   ownRow.className = 'ludo-player-row own';
   ownRow.appendChild(boardChip(yourColor, 'You',
-    state.chess ? state.chess.captured.you : 0));
+    state.chess ? state.chess.captured.you : 0, 'Captured'));
   panel.appendChild(ownRow);
 }
 
@@ -4544,7 +4582,9 @@ function setGameTitle(title, text, markColor) {
   }
 }
 function renderGame(state) {
+  const prevGame = gameState;
   gameState = state;
+  if (state && typeof state.seq === 'number') lastGameSeq = state.seq;
   const slot = $('game-slot');
   slot.innerHTML = '';
   if (!state) return;
@@ -4555,14 +4595,19 @@ function renderGame(state) {
   // Tic-Tac-Toe/Connect 4 rematch is mutual and the panel itself is
   // the only notice, so those still render.
   if (state.status === 'finished' && state.partnerRematchRequested
-      && !state.rematchRequested
-      && ['ludo', 'guti16', 'chess', 'dotsboxes'].includes(state.game)) return;
+      && !state.rematchRequested) return; // card is the only notice, all games
   const panel = document.createElement('div');
   panel.className = 'game-panel'
     + (state.game === 'guti16' ? ' guti-panel' : state.game === 'dotsboxes' ? ' dots-panel' : '');
   const isLudo = state.game === 'ludo';
   const isBoard = state.game === 'guti16' || state.game === 'chess' || state.game === 'dotsboxes';
-  const closeGameNow = () => { send({ type: 'game_close' }); clearGame(); };
+  const closeGameNow = () => { send({ type: 'game_close' }); };
+  const confirmCloseGame = () => showModal('Close the game?',
+    'The game panel will close for both of you. '
+    + (isLudo ? 'Points stay for this chat if you play again.'
+      : 'The stranger will be told you closed the game.'),
+    [{ label: 'Close game', danger: true, fn: closeGameNow },
+     { label: 'Cancel', fn: () => {} }]);
   {
     // Heading for EVERY game: drawn speaker left, title centre,
     // X right on Ludo/16 Guti/Chess (TTT/Connect 4 keep their
@@ -4595,19 +4640,14 @@ function renderGame(state) {
       if (next) { ludoAudioInit(); ludoPlaySound('toggle'); }
     };
     heading.appendChild(soundBtn);
-    if (isLudo || isBoard) {
+    {
       const x = document.createElement('button');
       x.type = 'button';
       x.className = 'ludo-close-x';
       x.textContent = '✕';
       x.setAttribute('aria-label', 'Close game');
       x.addEventListener('pointerdown', blurComposerForGame);
-      x.onclick = () => showModal('Close the game?',
-        'The game panel will close for both of you. '
-        + (isLudo ? 'Points stay for this chat if you play again.'
-          : 'The stranger will be told you closed the game.'),
-        [{ label: 'Close game', danger: true, fn: closeGameNow },
-         { label: 'Cancel', fn: () => {} }]);
+      x.onclick = confirmCloseGame;
       heading.appendChild(x);
     }
     panel.appendChild(heading);
@@ -4624,7 +4664,10 @@ function renderGame(state) {
     status.textContent = '';
     status.style.display = 'none';
   } else if (state.status === 'finished') {
-    status.textContent = state.draw ? "It's a draw!"
+    status.textContent = state.endReason === 'resignation'
+        ? (state.resigned === 'you' ? 'You gave up — stranger wins.'
+          : 'Stranger gave up — you win!')
+      : state.draw ? "It's a draw!"
       : state.winner === 'you' ? 'You win!' : 'Stranger wins this time.';
   } else if (isBoard) {
     status.textContent = state.yourTurn
@@ -4662,7 +4705,13 @@ function renderGame(state) {
     trophy.innerHTML = TROPHY_ICON;
     const winText = document.createElement('div');
     winText.className = 'win-text';
-    winText.textContent = state.draw ? "It's a draw!"
+    winText.textContent = state.endReason === 'checkmate'
+        ? (state.winner === 'you' ? 'Checkmate — you win!' : 'Checkmate — stranger wins')
+      : state.endReason === 'stalemate' ? 'Stalemate — draw'
+      : state.endReason === 'resignation'
+        ? (state.resigned === 'you' ? 'You gave up — stranger wins'
+          : 'Stranger gave up — you win!')
+      : state.draw ? "It's a draw!"
       : state.winner === 'you'
         ? 'You win the match!' : 'Stranger wins the match';
     const scoreRow = document.createElement('div');
@@ -4677,8 +4726,9 @@ function renderGame(state) {
       : state.guti ? 16 - state.guti.counts[who === 'you' ? 'partner' : 'you']
       : state.chess ? state.chess.captured[who]
       : state.dots ? state.dots.scores[who] : 0;
-    scoreRow.appendChild(ludoPlayerChip(yourColor, 'You', pts('you')));
-    scoreRow.appendChild(ludoPlayerChip(partnerColor, 'Stranger', pts('partner')));
+    const scoreLabel = state.game === 'chess' ? 'Captured' : null;
+    scoreRow.appendChild(boardChip(yourColor, 'You', pts('you'), scoreLabel));
+    scoreRow.appendChild(boardChip(partnerColor, 'Stranger', pts('partner'), scoreLabel));
     end.append(trophy, winText, scoreRow);
     panel.appendChild(end);
     const winKey = state.game + ':' + state.board.join(',') + ':' + state.winner + ':'
@@ -4692,16 +4742,23 @@ function renderGame(state) {
     const rb = mkBtn(state.rematchRequested ? 'Waiting for stranger…' : 'Rematch',
       true, () => send({ type: 'game_rematch' }));
     rb.disabled = !!state.rematchRequested;
-    mkBtn('Close', false, closeGameNow);
+    mkBtn('Close', false, confirmCloseGame);
     panel.appendChild(actions);
   } else if (isLudo) {
     renderLudo(panel, state);
-  } else if (state.game === 'guti16') {
-    renderGuti(panel, state);
-  } else if (state.game === 'chess') {
-    renderChess(panel, state);
-  } else if (state.game === 'dotsboxes') {
-    renderDots(panel, state);
+  } else if (state.game === 'guti16' || state.game === 'chess'
+      || state.game === 'dotsboxes') {
+    if (state.game === 'guti16') renderGuti(panel, state);
+    else if (state.game === 'chess') renderChess(panel, state);
+    else renderDots(panel, state);
+    if (state.status === 'playing') {
+      mkBtn('Give up', false, () => showModal('Give up this game?',
+        'You will resign and the stranger will win this match.',
+        [{ label: 'Give up', danger: true,
+           fn: () => send({ type: 'game_giveup' }) },
+         { label: 'Cancel', fn: () => {} }]));
+      panel.appendChild(actions);
+    }
   } else {
     const board = document.createElement('div');
     board.className = 'game-board ' + (state.game === 'tictactoe' ? 'ttt' : 'c4');
@@ -4749,7 +4806,11 @@ function renderGame(state) {
     }
     panel.appendChild(board);
     if (state.status === 'playing') {
-      mkBtn('Give up', false, () => send({ type: 'game_giveup' }));
+      mkBtn('Give up', false, () => showModal('Give up this game?',
+        'You will resign and the stranger will win this match.',
+        [{ label: 'Give up', danger: true,
+           fn: () => send({ type: 'game_giveup' }) },
+         { label: 'Cancel', fn: () => {} }]));
     }
     if (state.status === 'finished') {
       const winKey = state.game + ':' + state.board.join(',') + ':' + state.winner;
@@ -4764,12 +4825,18 @@ function renderGame(state) {
         status.textContent += ' Stranger wants a rematch!';
       }
     }
-    mkBtn('Close game', false, closeGameNow);
+    mkBtn('Close game', false, confirmCloseGame);
     panel.appendChild(actions);
   }
   panel.addEventListener('pointerdown', blurComposerForGame, true);
   slot.appendChild(panel);
   scrollMessagesIfPinned();
+  // Board must never open silently below the fold.
+  if (!prevGame || prevGame.game !== state.game
+      || (prevGame.status === 'finished' && state.status === 'playing')) {
+    requestAnimationFrame(() => panel.scrollIntoView(
+      { block: 'nearest', behavior: 'smooth' }));
+  }
 }
 
 // ---------- modal ----------
@@ -4814,6 +4881,7 @@ function showModal(title, text, buttons, inputPlaceholder, onInput) {
   });
   modal.appendChild(row);
   bg.appendChild(modal);
+  bg.addEventListener('pointerdown', (e) => { if (e.target === bg && !input) closeModal(); });
   $('modal-slot').appendChild(bg);
   if (listMode) {
     // Game picker: buttons stay inert briefly so a tap that was
@@ -4829,6 +4897,11 @@ function closeModal() {
   if (bg) bg.remove();
 }
 function promptNickname(pairId, code) {
+  if (gameState && gameState.status === 'playing') {
+    pendingNicknamePrompt = { pairId, code };
+    toast('You are now friends!');
+    return;
+  }
   showModal('You are now friends!',
     'Give your new friend a nickname so you recognise them later. ' +
     'Your secret reconnect code is ' + code + ' — save it somewhere safe; ' +
@@ -5081,30 +5154,37 @@ $('composer').addEventListener('input', (e) => {
 });
 
 $('btn-next').onclick = () => {
-  if (!inChat) return; // disabled after the partner left; card offers New chat
+  if (!inChat) return;
+  showModal('Find a new stranger?',
+    'This chat will end and you will search for someone new. ' +
+    'The stranger will be told you left.',
+    [{ label: 'Next stranger', danger: true, fn: doNext },
+     { label: 'Stay', fn: () => {} }]);
+};
+function doNext() {
+  if (!inChat) return;
   if (turnstileNeeded()) {
-    // Entered via a friend invite without passing the check yet:
-    // Next joins the stranger pool, so verify first on Before-you-start.
     turnstileContext = 'rules';
+    // End properly first so the partner is not left hanging
+    // while the human check page is shown.
+    finalizeSavedChat(); clearBanner(); removeStayCard(); clearDraft();
+    inChat = false; currentRoomId = null;
+    $('messages').innerHTML = ''; msgStore = {};
+    send({ type: 'end' });
     toast('Please complete the quick human check first.');
     show('rules');
     return;
   }
-  // Works in every chat, friend chats included: leave and search for a
-  // new random stranger in the current pool (the pool this chat came
-  // from, or the last selected pool for a friend chat from home).
   finalizeSavedChat();
-  clearBanner();
-  removeStayCard();
-  clearDraft();
+  clearBanner(); removeStayCard(); clearDraft();
   inChat = false;
   chatEndedPartner = false; chatReported = false; chatBlocked = false;
   currentRoomId = null;
   updateComposer();
   $('messages').innerHTML = '';
   msgStore = {};
-  send({ type: 'next', pool }); // straight to searching for someone new
-};
+  send({ type: 'next', pool });
+}
 // ---------- chat header menu (⋮) ----------
 // End chat / Report stranger / Block stranger / Save chat on this
 // phone / Dark mode toggle. (No Sound option — owner's spec.) Report
@@ -5180,7 +5260,7 @@ $('menu-end').onclick = endChatToHome;
 $('menu-report').onclick = () => {
   closeChatMenu();
   if (!inChat && !chatEndedPartner) { toast('You are not in a chat right now.'); return; }
-  const who = currentPairId ? 'friend' : 'stranger';
+  const who = currentVia === 'friend' ? 'friend' : 'stranger';
   const body = (chatReported
       ? 'You already reported this chat. Reporting again only sends an updated copy if new messages arrived since. '
       : 'The chat will be saved and sent to our team for review. ')
@@ -5196,11 +5276,11 @@ $('menu-report').onclick = () => {
 $('menu-block').onclick = () => {
   closeChatMenu();
   if (!inChat && !chatEndedPartner) { toast('You are not in a chat right now.'); return; }
-  const who = currentPairId ? 'friend' : 'stranger';
+  const who = currentVia === 'friend' ? 'friend' : 'stranger';
   showModal('Block this ' + who + '?',
     (inChat ? 'The chat will end and you' : 'You')
     + ' will never be matched with them again'
-    + (currentPairId ? ', and they will be removed from your friends' : '') +
+    + (currentVia === 'friend' ? ', and they will be removed from your friends' : '') +
     '. They will not be told. Blocking is not a report — to have our team ' +
     'review rule-breaking, use Report instead.', [
     { label: 'Block', danger: true, fn: () => send({ type: 'block' }) },
@@ -5744,6 +5824,11 @@ if (TG_MINIAPP) {
   show('chat');
   $('chat-main').classList.remove('hidden');
   tgMiniAppStatus('Connecting…');
+  setTimeout(() => {
+    if (!tgConnected && !gameState) {
+      tgMiniAppStatus('Still connecting… if this stays, close this and open Play a game from the bot again.');
+    }
+  }, 8000);
 } else if (!restoreReturnState()) show('home');
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
