@@ -512,7 +512,14 @@
      message stream and the composer, so chat continues alongside. */
   .game-panel{background:var(--card);border:1.5px solid var(--green);
     border-radius:16px;padding:12px;margin:8px 0 2px;text-align:center;}
-  .game-panel .game-title{font-weight:800;font-size:15.5px;}
+  .game-panel .game-title{font-weight:800;font-size:15.5px;
+    display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;}
+  .game-title .title-icon{width:20px;height:20px;flex:0 0 auto;color:var(--green-dark);}
+  .game-title .color-dot{width:14px;height:14px;border-radius:50%;flex:0 0 auto;
+    box-shadow:inset -2px -2px 4px rgba(0,0,0,.3),inset 2px 2px 4px rgba(255,255,255,.45);}
+  .color-dot.red{background:#e8262d;} .color-dot.blue{background:#2563eb;}
+  .color-dot.yellow{background:#facc15;} .color-dot.white{background:#f8fafc;border:1px solid #cbd5e1;}
+  .color-dot.black{background:#111827;}
   .game-panel .game-rules{color:var(--muted);font-size:12.5px;line-height:1.45;
     margin:4px auto 8px;max-width:420px;}
   .game-panel .game-status{font-weight:700;font-size:14px;margin-bottom:8px;
@@ -520,7 +527,8 @@
   .game-board{display:grid;gap:6px;justify-content:center;margin:0 auto;}
   .game-board.ttt{grid-template-columns:repeat(3,62px);}
   .game-board.c4{grid-template-columns:repeat(7,38px);gap:5px;
-    background:#1d4ed8;padding:8px;border-radius:12px;width:max-content;max-width:100%;}
+    background:#1d4ed8;padding:8px;border-radius:12px;width:max-content;max-width:100%;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;}
   .game-cell{border:1.5px solid var(--line);background:var(--bg);cursor:pointer;
     font-family:inherit;padding:0;}
   .game-board.ttt .game-cell{width:62px;height:62px;border-radius:12px;
@@ -544,13 +552,15 @@
   #game-slot{flex:0 1 auto;min-height:0;overflow-y:auto;
     overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
 
-  /* Compact 16 Guti panel (owner 2026-12-30): smaller board and no
-     dice-row padding below it, so more chat stays visible above. */
+  /* 16 Guti panel (owner demo 2026-12-30): board spans the full
+     panel width, opponent name/points above it, own below, no
+     wasted space at the sides or bottom. */
   .game-panel.guti-panel{padding:8px 10px 6px;margin-top:4px;}
   .guti-panel .game-status{margin-bottom:2px;}
   .guti-panel .ludo-player-row{margin:2px;}
-  .guti-panel .ludo-player-row.own{padding:2px 2px 0;margin-top:2px;}
-  .guti-wrap{position:relative;width:min(100%,300px);aspect-ratio:47/67;margin:0 auto;
+  .guti-panel .ludo-player-row.opponent{justify-content:flex-end;}
+  .guti-panel .ludo-player-row.own{justify-content:flex-start;padding:2px 2px 0;margin-top:2px;}
+  .guti-wrap{position:relative;width:100%;aspect-ratio:47/67;margin:0 auto;
     background:repeating-linear-gradient(0deg,#eecfa0 0 26px,#e7c48f 26px 28px,#f0d3a6 28px 54px);
     border:2px solid #8a6d3b;border-radius:12px;touch-action:manipulation;}
   .guti-lines{position:absolute;inset:0;width:100%;height:100%;}
@@ -613,8 +623,10 @@
     touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
   .ludo-sound-toggle{position:absolute;left:0;top:50%;transform:translateY(-50%);
     width:34px;height:34px;border:none;border-radius:50%;background:transparent;
-    font-size:17px;cursor:pointer;line-height:1;padding:0;
+    color:var(--ink);cursor:pointer;line-height:1;padding:0;
+    display:flex;align-items:center;justify-content:center;
     touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+  .ludo-sound-toggle svg{width:21px;height:21px;display:block;}
   .ludo-player-row{display:flex;align-items:center;gap:8px;margin:4px 2px;}
   .ludo-player-row.opponent{justify-content:flex-end;}
   /* Extra padding around the dice so its roll animation (rotate +
@@ -628,7 +640,8 @@
   .ludo-player .man svg{width:19px;height:19px;display:block;}
   .ludo-player .pts{color:#b8860b;font-weight:800;}
   .ludo-end{text-align:center;padding:8px 4px 2px;}
-  .ludo-end .trophy{font-size:52px;line-height:1.15;}
+  .ludo-end .trophy{line-height:1;display:flex;justify-content:center;color:#d97706;}
+  .ludo-end .trophy svg{width:54px;height:54px;display:block;}
   .ludo-end .win-text{font-weight:800;font-size:19px;margin:4px 0 12px;
     color:var(--green-dark);}
   .ludo-end .score-row{display:flex;justify-content:center;gap:26px;
@@ -738,6 +751,7 @@
   .game-pick .gp-icon svg{width:34px;height:34px;display:block;}
   .game-pick .gp-name{flex:1;}
   .game-pick .gp-chev{color:var(--muted);font-size:20px;font-weight:400;}
+  .modal.settling .row .btn{pointer-events:none;}
   .modal .row.list .btn.picker-cancel{margin-top:12px;padding:12px;
     background:var(--line);color:var(--muted);border:none;border-radius:12px;
     font-size:14.5px;font-weight:700;cursor:pointer;}
@@ -1125,7 +1139,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-30-guti-chain-layout';
+const FRONTEND_VERSION = '2026-12-30-games-batch-fixes';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -2179,7 +2193,8 @@ function handle(msg) {
       toast('Game invite sent. Waiting for the stranger to accept…');
       break;
     case 'game_invite_received':
-      showBanner('🎮 The stranger wants to play ' + msg.name + ' with you. ' +
+      clearGame(); // single notice: never invite card + end panel together
+      showBanner('The stranger wants to play ' + msg.name + ' with you. ' +
         'The chat will keep working while you play.', [
         { label: 'Accept', primary: true,
           fn: () => { send({ type: 'game_invite_response', accept: true }); clearBanner(); } },
@@ -2191,7 +2206,9 @@ function handle(msg) {
       toast('The stranger declined the ' + msg.name + ' game.');
       break;
     case 'game_rematch_invite_received':
-      showBanner('🎮 The stranger wants a ' + (msg.name || 'game') + ' rematch.' +
+      clearGame(); // single notice for every game: end panel closes,
+      // only the Accept/Decline card stays (owner 2026-12-30)
+      showBanner('The stranger wants a ' + (msg.name || 'game') + ' rematch.' +
         (msg.game === 'ludo' ? ' Your points carry into the new match.' : ''), [
         { label: 'Accept', primary: true,
           fn: () => { send({ type: 'game_rematch_response', accept: true }); clearBanner(); } },
@@ -3692,7 +3709,15 @@ function ludoSetDiceFace(dice, value) {
     pip.style.left = x + '%'; pip.style.top = y + '%';
     dice.appendChild(pip);
   });
-  if (!value) dice.textContent = '🎲';
+  if (!value) dice.innerHTML = '<svg viewBox="0 0 48 48" fill="none" '
+    + 'stroke="#94a3b8" stroke-width="3" aria-hidden="true" '
+    + 'style="position:absolute;inset:9px;width:calc(100% - 18px);height:calc(100% - 18px)">'
+    + '<rect x="7" y="7" width="34" height="34" rx="9"/>'
+    + '<circle cx="17" cy="17" r="3" fill="#94a3b8" stroke="none"/>'
+    + '<circle cx="31" cy="17" r="3" fill="#94a3b8" stroke="none"/>'
+    + '<circle cx="24" cy="24" r="3" fill="#94a3b8" stroke="none"/>'
+    + '<circle cx="17" cy="31" r="3" fill="#94a3b8" stroke="none"/>'
+    + '<circle cx="31" cy="31" r="3" fill="#94a3b8" stroke="none"/></svg>';
 }
 // Dice animation must never show a "result" that then changes:
 // - On tap (finalValue null) it just keeps cycling while waiting
@@ -4260,6 +4285,43 @@ function renderChess(panel, state) {
   panel.appendChild(ownRow);
 }
 
+// Drawn line icons for game UI (owner 2026-12-30: no emoji-type
+// logos in games; same style as the day/night toggle). Chat
+// reactions stay emoji, untouched.
+const GAMEPAD_ICON = '<svg class="title-icon" viewBox="0 0 24 24" fill="none" '
+  + 'stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+  + 'stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" '
+  + 'height="12" rx="6"/><line x1="7" y1="10" x2="7" y2="14"/>'
+  + '<line x1="5" y1="12" x2="9" y2="12"/>'
+  + '<circle cx="16" cy="10.5" r="0.6" fill="currentColor"/>'
+  + '<circle cx="18.5" cy="13.5" r="0.6" fill="currentColor"/></svg>';
+function speakerIcon(on) {
+  // Speaker with two waves when on; waves replaced by a cross when
+  // muted (owner reference 2026-12-30), small header size.
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
+    + 'aria-hidden="true"><path d="M4 9v6h3l5 4V5L7 9H4z"/>'
+    + (on
+      ? '<path d="M15.5 9.5a4 4 0 0 1 0 5"/><path d="M18 7a7.5 7.5 0 0 1 0 10"/>'
+      : '<line x1="16" y1="9" x2="21" y2="15"/><line x1="21" y1="9" x2="16" y2="15"/>')
+    + '</svg>';
+}
+const TROPHY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+  + 'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" '
+  + 'aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/>'
+  + '<path d="M7 5H4a3 3 0 0 0 3.2 5M17 5h3a3 3 0 0 1-3.2 5"/>'
+  + '<path d="M12 14v3M8.5 20h7M10 17h4l.7 3H9.3L10 17z"/></svg>';
+function setGameTitle(title, text, markColor) {
+  title.innerHTML = GAMEPAD_ICON + '<span></span>';
+  title.querySelector('span').textContent = text;
+  if (markColor) {
+    const dot = document.createElement('span');
+    dot.className = 'color-dot ' + markColor;
+    const label = document.createElement('span');
+    label.textContent = markColor[0].toUpperCase() + markColor.slice(1);
+    title.append(dot, label);
+  }
+}
 function renderGame(state) {
   gameState = state;
   const slot = $('game-slot');
@@ -4271,25 +4333,25 @@ function renderGame(state) {
   const isLudo = state.game === 'ludo';
   const isBoard = state.game === 'guti16' || state.game === 'chess';
   const closeGameNow = () => { send({ type: 'game_close' }); clearGame(); };
-  if (isLudo || isBoard) {
-    // Heading top-centre, X top-right on the same line. X asks
-    // Close game / Cancel. No Give up / Close buttons for Ludo.
+  {
+    // Heading for EVERY game: drawn speaker left, title centre,
+    // X right on Ludo/16 Guti/Chess (TTT/Connect 4 keep their
+    // Close game button below). X asks Close game / Cancel.
     const heading = document.createElement('div');
     heading.className = 'ludo-heading';
     const title = document.createElement('div');
     title.className = 'game-title';
-    title.textContent = state.game === 'guti16'
-      ? '🎮 16 Guti — you are ' + (state.yourMark === 'red' ? '🔴 Red' : '🔵 Blue')
-      : state.game === 'chess'
-        ? '🎮 Chess — you are ' + (state.yourMark === 'white' ? '⚪ White' : '⚫ Black')
-        : '🎮 Ludo — you are '
-          + (state.yourMark === 'red' ? '🔴 Red' : '🟡 Yellow');
+    if (state.game === 'tictactoe') {
+      setGameTitle(title, state.name + ' — you are ' + state.yourMark, null);
+    } else {
+      setGameTitle(title, state.name + ' — you are', state.yourMark);
+    }
     heading.appendChild(title);
     const soundBtn = document.createElement('button');
     soundBtn.type = 'button';
     soundBtn.className = 'ludo-sound-toggle';
     const paintSound = () => {
-      soundBtn.textContent = ludoSoundOn() ? '🔊' : '🔇';
+      soundBtn.innerHTML = speakerIcon(ludoSoundOn());
       soundBtn.setAttribute('aria-label',
         ludoSoundOn() ? 'Turn game sound off' : 'Turn game sound on');
     };
@@ -4303,26 +4365,22 @@ function renderGame(state) {
       if (next) { ludoAudioInit(); ludoPlaySound('toggle'); }
     };
     heading.appendChild(soundBtn);
-    const x = document.createElement('button');
-    x.type = 'button';
-    x.className = 'ludo-close-x';
-    x.textContent = '✕';
-    x.setAttribute('aria-label', 'Close game');
-    x.addEventListener('pointerdown', blurComposerForGame);
-    x.onclick = () => showModal('Close the game?',
-      'The game panel will close for both of you. ' +
-      isLudo ? 'Points stay for this chat if you play again.' : 'The stranger will be told you closed the game.',
-      [{ label: 'Close game', danger: true, fn: closeGameNow },
-       { label: 'Cancel', fn: () => {} }]);
-    heading.appendChild(x);
+    if (isLudo || isBoard) {
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'ludo-close-x';
+      x.textContent = '✕';
+      x.setAttribute('aria-label', 'Close game');
+      x.addEventListener('pointerdown', blurComposerForGame);
+      x.onclick = () => showModal('Close the game?',
+        'The game panel will close for both of you. '
+        + (isLudo ? 'Points stay for this chat if you play again.'
+          : 'The stranger will be told you closed the game.'),
+        [{ label: 'Close game', danger: true, fn: closeGameNow },
+         { label: 'Cancel', fn: () => {} }]);
+      heading.appendChild(x);
+    }
     panel.appendChild(heading);
-  } else {
-    const title = document.createElement('div');
-    title.className = 'game-title';
-    title.textContent = '🎮 ' + state.name + (state.game === 'tictactoe'
-      ? ' — you are ' + state.yourMark
-      : ' — you are ' + (state.yourMark === 'red' ? '🔴 Red' : '🟡 Yellow'));
-    panel.appendChild(title);
   }
   if (GAME_RULES[state.game]) {
     const rules = document.createElement('p');
@@ -4336,8 +4394,8 @@ function renderGame(state) {
     status.textContent = '';
     status.style.display = 'none';
   } else if (state.status === 'finished') {
-    status.textContent = state.draw ? "🤝 It's a draw!"
-      : state.winner === 'you' ? '🏆 You win!' : 'Stranger wins this time.';
+    status.textContent = state.draw ? "It's a draw!"
+      : state.winner === 'you' ? 'You win!' : 'Stranger wins this time.';
   } else if (isBoard) {
     status.textContent = state.yourTurn
       ? (state.chess && state.chess.check ? 'Check! Your turn' : 'Your turn')
@@ -4348,7 +4406,7 @@ function renderGame(state) {
         ? 'Your turn — tap a glowing token'
         : state.ludo && state.ludo.phase === 'move'
           ? 'Your turn'
-          : 'Your turn — tap the dice 🎲';
+          : 'Your turn — tap the dice';
   } else {
     status.textContent = state.yourTurn ? 'Your turn' : "Stranger's turn…";
   }
@@ -4371,10 +4429,10 @@ function renderGame(state) {
     end.className = 'ludo-end';
     const trophy = document.createElement('div');
     trophy.className = 'trophy';
-    trophy.textContent = '🏆';
+    trophy.innerHTML = TROPHY_ICON;
     const winText = document.createElement('div');
     winText.className = 'win-text';
-    winText.textContent = state.draw ? "🤝 It's a draw!"
+    winText.textContent = state.draw ? "It's a draw!"
       : state.winner === 'you'
         ? 'You win the match!' : 'Stranger wins the match';
     const scoreRow = document.createElement('div');
@@ -4430,16 +4488,42 @@ function renderGame(state) {
       const playable = state.status === 'playing' && state.yourTurn
         && (state.game === 'connect4' || !cell);
       btn.disabled = !playable;
-      btn.addEventListener('pointerdown', blurComposerForGame);
-      btn.onclick = () => send({ type: 'game_move',
-        cell: state.game === 'tictactoe' ? i : i % 7 });
+      if (state.game === 'tictactoe') {
+        btn.addEventListener('pointerdown', blurComposerForGame);
+        btn.onclick = () => { ludoPlaySound('hop'); send({ type: 'game_move', cell: i }); };
+      }
       board.appendChild(btn);
     });
+    if (state.game === 'connect4') {
+      // Column is captured on pointerdown, from the tap's x position
+      // across the board — before blurring the composer can close
+      // the keyboard and shift the layout, which used to retarget
+      // the click to a different column (owner 2026-12-30).
+      let c4Sent = false;
+      board.addEventListener('pointerdown', (e) => {
+        blurComposerForGame();
+        if (c4Sent || state.status !== 'playing' || !state.yourTurn) return;
+        const rect = board.getBoundingClientRect();
+        const pad = 8; // board padding in CSS
+        const colW = (rect.width - pad * 2) / 7;
+        const col = Math.max(0, Math.min(6,
+          Math.floor((e.clientX - rect.left - pad) / colW)));
+        c4Sent = true;
+        ludoPlaySound('hop');
+        board.querySelectorAll('.game-cell').forEach((c) => { c.disabled = true; });
+        send({ type: 'game_move', cell: col });
+      });
+    }
     panel.appendChild(board);
     if (state.status === 'playing') {
       mkBtn('Give up', false, () => send({ type: 'game_giveup' }));
     }
     if (state.status === 'finished') {
+      const winKey = state.game + ':' + state.board.join(',') + ':' + state.winner;
+      if (state.winner === 'you' && boardWinSoundKey !== winKey) {
+        boardWinSoundKey = winKey;
+        ludoPlaySound('win', 0.15);
+      }
       const rb = mkBtn(state.rematchRequested ? 'Waiting for stranger…' : 'Rematch',
         true, () => send({ type: 'game_rematch' }));
       rb.disabled = !!state.rematchRequested;
@@ -4498,6 +4582,13 @@ function showModal(title, text, buttons, inputPlaceholder, onInput) {
   modal.appendChild(row);
   bg.appendChild(modal);
   $('modal-slot').appendChild(bg);
+  if (listMode) {
+    // Game picker: buttons stay inert briefly so a tap that was
+    // aimed before the keyboard closed / layout shifted cannot
+    // land on the first game (owner 2026-12-30).
+    modal.classList.add('settling');
+    setTimeout(() => modal.classList.remove('settling'), 350);
+  }
   if (input) input.focus();
 }
 function closeModal() {
@@ -4934,7 +5025,13 @@ $('menu-game').onclick = () => {
     toast('A game is already going on in this chat.');
     return;
   }
-  showModal('Play a game', 'Pick a game. The stranger will get a request.', [
+  // Blur first and let the keyboard finish closing / layout settle
+  // before the picker appears, so the opening tap cannot fall
+  // through onto the first game in the list.
+  const kbOpen = keyboardIsOpen();
+  blurComposerForGame();
+  const openPicker = () => showModal('Play a game',
+    'Pick a game. The stranger will get a request.', [
     { label: 'Tic-Tac-Toe', icon: GAME_ICONS.tictactoe, fn: () => send({ type: 'game_invite', game: 'tictactoe' }) },
     { label: 'Connect 4', icon: GAME_ICONS.connect4, fn: () => send({ type: 'game_invite', game: 'connect4' }) },
     { label: 'Ludo', icon: GAME_ICONS.ludo, fn: () => send({ type: 'game_invite', game: 'ludo' }) },
@@ -4942,6 +5039,7 @@ $('menu-game').onclick = () => {
     { label: 'Chess', icon: GAME_ICONS.chess, fn: () => send({ type: 'game_invite', game: 'chess' }) },
     { label: 'Cancel', fn: () => {} },
   ]);
+  if (kbOpen) setTimeout(openPicker, 300); else openPicker();
 };
 $('menu-save').onclick = () => {
   closeChatMenu();
