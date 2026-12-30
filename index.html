@@ -31,6 +31,7 @@
 <meta name="twitter:description" content="Anonymous text chat with a random stranger — Only Nawabian college community or Worldwide. No signup, no profiles, chats deleted when they end. 18+ only.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='24' cy='32' r='18' fill='%230fa47a'/%3E%3Ccircle cx='42' cy='32' r='18' fill='%23f4536a' fill-opacity='0.9'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon.svg">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Nawabian Strangers","url":"https://nawabianstrangers.github.io/","description":"Anonymous text chat with a random stranger — Only Nawabian college community or Worldwide. No signup, no profiles, chats deleted when they end. 18+ only."}
 </script>
@@ -551,6 +552,18 @@
      composer always stays above the keyboard (visualViewport). */
   #game-slot{flex:0 1 auto;min-height:0;overflow-y:auto;
     overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+  /* Telegram Mini App mode (?miniapp=1): game surface only — the
+     chat itself stays in the bot. */
+  #miniapp-bar{display:none;}
+  body.miniapp #miniapp-bar{display:flex;align-items:center;gap:10px;
+    padding:12px 4px 4px;}
+  body.miniapp #miniapp-status{flex:1;font-weight:600;}
+  body.miniapp #miniapp-play{width:auto;padding:10px 18px;}
+  body.miniapp .chat-head,body.miniapp .messages-wrap,
+  body.miniapp #composer-bar,body.miniapp #reply-bar,
+  body.miniapp #edit-bar,body.miniapp #selection-bar,
+  body.miniapp #site-footer{display:none !important;}
+  body.miniapp #game-slot{flex:1 1 auto;}
 
   /* 16 Guti panel (owner demo 2026-12-30): board spans the full
      panel width, opponent name/points above it, own below, no
@@ -1025,6 +1038,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
       </div>
+      <div id="miniapp-bar">
+        <span id="miniapp-status">Connecting…</span>
+        <button class="btn" id="miniapp-play" type="button">Play a game</button>
+      </div>
       <div id="game-slot"></div>
       <div id="banner-slot"></div>
       <div class="reply-bar hidden" id="reply-bar">
@@ -1160,7 +1177,22 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-30-dots-boxes';
+const FRONTEND_VERSION = '2026-12-30-telegram-games';
+// Telegram Mini App mode: opened from the bot (/game or an invite
+// card). Same page, game surface only; identity comes from
+// Telegram initData, validated by the server.
+const TG_PARAMS = new URLSearchParams(location.search);
+const TG_MINIAPP = TG_PARAMS.get('miniapp') === '1';
+const TG_ACCEPT = TG_PARAMS.get('accept'); // 'invite' | 'rematch' | null
+let tgConnected = false;
+let tgPickerOpened = false;
+if (TG_MINIAPP) {
+  document.body.classList.add('miniapp');
+  try {
+    const twa = window.Telegram && window.Telegram.WebApp;
+    if (twa) { twa.ready(); twa.expand(); }
+  } catch {}
+}
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -1556,7 +1588,14 @@ function connect() {
     wsReady = true;
     reconnectDelay = 1000;
     clearTimeout(disconnectNoticeTimer);
-    send({ type: 'hello', clientId: getClientId(), version: FRONTEND_VERSION });
+    if (TG_MINIAPP) {
+      const twa = window.Telegram && window.Telegram.WebApp;
+      send({ type: 'tg_game_hello',
+        initData: twa ? (twa.initData || '') : '',
+        version: FRONTEND_VERSION });
+    } else {
+      send({ type: 'hello', clientId: getClientId(), version: FRONTEND_VERSION });
+    }
     flushPendingGameSends(); // invite/accept tapped while down reaches server now
     flushSeen(); // receipts held while the socket was down
   };
@@ -1740,7 +1779,66 @@ function refreshMetaLabels() {
 // Kept name for the existing call sites; now refreshes every label.
 function refreshStatusLabel() { refreshMetaLabels(); }
 
+function tgMiniAppStatus(text) {
+  const el = $('miniapp-status');
+  if (el) el.textContent = text;
+  const btn = $('miniapp-play');
+  if (btn) btn.disabled = !tgConnected;
+}
 function handle(msg) {
+  if (TG_MINIAPP && msg && typeof msg.type === 'string') {
+    if (msg.type === 'tg_game_error') {
+      tgConnected = false;
+      show('chat');
+      $('chat-main').classList.remove('hidden');
+      tgMiniAppStatus(msg.message || 'Something went wrong.');
+      return;
+    }
+    if (msg.type === 'tg_game_welcome') {
+      tgConnected = !!msg.connected;
+      inChat = tgConnected;
+      show('chat');
+      $('chat-main').classList.remove('hidden');
+      $('chat-searching').classList.add('hidden');
+      if (!tgConnected) {
+        tgMiniAppStatus('Connect with a stranger in the bot first, then send /game.');
+      } else if (msg.partnerSource === 'messenger') {
+        tgMiniAppStatus("Your partner is connected from Messenger, so games can't be played in this chat.");
+      } else {
+        tgMiniAppStatus('Connected — pick a game.');
+      }
+      if (msg.game) renderGame(msg.game);
+      // Arrived via Accept & play on an invite/rematch card: accept
+      // right away so the board opens (single notice, no re-ask).
+      if (TG_ACCEPT === 'invite' && msg.invite && !msg.invite.mine) {
+        send({ type: 'game_invite_response', accept: true });
+      } else if (TG_ACCEPT === 'rematch' && msg.rematchInvite) {
+        send({ type: 'game_rematch_response', accept: true });
+      } else if (msg.invite && !msg.invite.mine) {
+        handle({ type: 'game_invite_received',
+          game: msg.invite.game, name: msg.invite.name });
+      } else if (msg.rematchInvite) {
+        handle({ type: 'game_rematch_invite_received',
+          game: msg.rematchInvite.game, name: msg.rematchInvite.name });
+      } else if (tgConnected && !msg.game && !msg.invite
+          && msg.partnerSource !== 'messenger' && !tgPickerOpened) {
+        tgPickerOpened = true;
+        $('menu-game').click();
+      }
+      return;
+    }
+    if (msg.type === 'matched') {
+      tgConnected = true; inChat = true;
+      tgMiniAppStatus('Connected — pick a game.');
+      return;
+    }
+    if (msg.type === 'stranger_left' || msg.type === 'ended') {
+      tgConnected = false; inChat = false;
+      clearBanner(); clearGame();
+      tgMiniAppStatus('Chat ended. Connect again in the bot, then send /game.');
+      return;
+    }
+  }
   switch (msg.type) {
     case 'welcome':
       if (msg.settings) applySiteSettings(msg.settings);
@@ -5192,6 +5290,7 @@ $('menu-game').onclick = () => {
   ]);
   if (kbOpen) setTimeout(openPicker, 300); else openPicker();
 };
+$('miniapp-play').onclick = () => { $('menu-game').click(); };
 $('menu-save').onclick = () => {
   closeChatMenu();
   saveCurrentChat();
@@ -5639,9 +5738,13 @@ function restoreReturnState() {
 // ---------- boot ----------
 renderFriends();
 updateComposer();
-fetchSiteSettings();
+if (!TG_MINIAPP) fetchSiteSettings();
 connect();
-if (!restoreReturnState()) show('home');
+if (TG_MINIAPP) {
+  show('chat');
+  $('chat-main').classList.remove('hidden');
+  tgMiniAppStatus('Connecting…');
+} else if (!restoreReturnState()) show('home');
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch(() => {});
