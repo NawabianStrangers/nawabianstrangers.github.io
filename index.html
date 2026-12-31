@@ -1028,7 +1028,16 @@
       padding:16px 18px 14px;box-shadow:0 2px 10px var(--shadow);}
     html[data-theme="dark"] #chat-main{background:transparent;}
     .msg{max-width:68%;}
-    .msg-action-bar{max-width:760px;border-radius:20px 20px 0 0;}
+    /* Overlays centre on the CHAT pane, not the full screen (owner
+       2026-12-31): the friends column (250px + 16px gap) shifts the
+       chat centre 133px right of the screen centre at any width
+       (wrap is capped at 1280px and centred). Game picker / other
+       chat modals, the invite toast, and the message action bar
+       were all pinned to the full-screen centre, so they sat left
+       inside the chat pane. Home modals/toasts stay screen-centred. */
+    body.chat-open .modal-bg{padding-left:286px;}
+    body.chat-open .toast{left:calc(50% + 133px);}
+    .msg-action-bar{left:266px;max-width:760px;border-radius:20px 20px 0 0;}
     .modal{max-width:460px;}
   }
 </style>
@@ -1347,7 +1356,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-31-desktop-fix2';
+const FRONTEND_VERSION = '2026-12-31-desktop-fix3';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
