@@ -48,13 +48,22 @@ svg{display:block;}
   .topbar{border-left:1px solid var(--line); border-right:1px solid var(--line);}
 }
 .topbar-back{
-  display:inline-flex; align-items:center; gap:2px;
-  font-weight:700; font-size:15px; color:var(--green-dark);
-  padding:6px 8px 6px 2px; border-radius:10px;
+  display:inline-flex; align-items:center; justify-content:center;
+  flex:0 0 auto; width:34px; height:42px; color:var(--green-dark);
+  padding:6px 2px; border-radius:10px;
 }
 .topbar-back:hover{background:var(--green-soft); text-decoration:none;}
-.topbar-back svg{width:22px; height:22px;}
-.topbar-title{flex:1; font-size:21px; font-weight:800; letter-spacing:-.01em;}
+.topbar-back svg{width:24px; height:24px;}
+.topbar-brand{flex:1; min-width:0; display:flex; align-items:center; gap:10px;}
+.topbar-logo{
+  flex:0 0 auto; width:42px; height:42px; border-radius:12px;
+  background:var(--green); color:#fff; display:flex; align-items:center;
+  justify-content:center; font-weight:800; font-size:18px; letter-spacing:.5px;
+}
+.topbar-title{font-size:19px; font-weight:800; letter-spacing:-.01em; line-height:1.15;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.topbar-title small{display:block; font-size:12px; font-weight:600; color:var(--muted);
+  letter-spacing:.02em; margin-top:1px;}
 .theme-toggle{
   flex:0 0 auto; width:40px; height:40px; border-radius:12px;
   border:1.5px solid var(--line); background:var(--card); color:var(--ink);

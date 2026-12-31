@@ -351,7 +351,9 @@
      `detail` is a post object that includes comments. */
   function renderComments(card, post, detail) {
     var slot = $('[data-comments-slot]', card);
-    var comments = detail.comments || [];
+    var comments = Array.isArray(detail.comments) ? detail.comments : [];
+    post.comments = comments;
+    post.commentsLoaded = true;
     slot.innerHTML =
       '<div class="comments">' +
         '<div data-comment-list>' +
@@ -369,6 +371,7 @@
     return apiGet('/api/feed/post', { id: post.id }).then(function (data) {
       if (data.post) {
         post.commentCount = data.post.commentCount;
+        post.comments = data.post.comments;
         updateCounts(card, post);
         renderComments(card, post, data.post);
       }
@@ -647,7 +650,7 @@
     var fresh = wrapper.firstChild;
     card.replaceWith(fresh);
     wirePostCard(fresh, post);
-    if (expandComments && post.comments) renderComments(fresh, post, post);
+    if (expandComments && post.commentsLoaded) renderComments(fresh, post, post);
     return fresh;
   }
 
@@ -765,7 +768,11 @@
     var slot = $('[data-comments-slot]', card);
     $('[data-comment-toggle]', card).addEventListener('click', function () {
       if (!slot.hidden) { slot.hidden = true; return; }
-      if (post.comments) { renderComments(card, post, post); return; }
+      /* List endpoints (Home/Profile) send comments:null until the
+         post detail is fetched; only a loaded list may be reused. */
+      if (post.commentsLoaded && Array.isArray(post.comments)) {
+        renderComments(card, post, post); return;
+      }
       slot.hidden = false;
       slot.innerHTML = '<div class="comments"><div class="comments-loading">' +
         'Loading comments…</div></div>';
@@ -773,6 +780,7 @@
         .then(function (data) {
           if (data.post) {
             post.commentCount = data.post.commentCount;
+            post.comments = data.post.comments;
             updateCounts(card, post);
             renderComments(card, post, data.post);
           }
@@ -959,8 +967,12 @@
         textHtml = '<a href="' + profileUrl(actor.id) + '">' + esc(actor.name) + '</a>' +
           esc(text.slice(actor.name.length));
       } else if (actor) {
+        /* Stored text may carry the actor's old auto name
+           ("Stranger 05 commented...") from before they set a custom
+           name; show only the current name, never both. */
+        var rest = text.replace(/^Stranger \d+\s+/, '');
         textHtml = '<a href="' + profileUrl(actor.id) + '">' +
-          esc(actor.name || 'Stranger') + '</a> ' + esc(text);
+          esc(actor.name || 'Stranger') + '</a> ' + esc(rest);
       } else {
         textHtml = esc(text);
       }
@@ -1176,7 +1188,7 @@
     list.innerHTML = postCardHtml(post);
     var card = $('.post', list);
     wirePostCard(card, post);
-    if (post.comments) renderComments(card, post, post);
+    if (Array.isArray(post.comments)) renderComments(card, post, post);
   }
 
   /* ---------- enforcement / turned off ---------- */
