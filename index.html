@@ -957,11 +957,14 @@
   .ban-status{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
     padding:16px;margin-top:14px;font-size:14.5px;line-height:1.55;}
   .ban-status .btn{margin-top:12px;}
-  /* ---------- Desktop wide layout (>=1024px only) ----------
+  /* ---------- Desktop wide layout (>=950px only) ----------
      Owner 2026-12-31: wide two/three-column desktop version per the
      approved demos. Everything below is inside this media query, so
-     phones/tablets below 1024px keep the exact previous layout. */
-  @media (min-width:1024px){
+     phones/tablets below 950px keep the exact previous layout.
+     950 (not 1024): Chrome Android 'Desktop site' uses a 980px layout
+     viewport, so 1024 never triggered on the owner's phone; normal
+     phone portrait (~407px) and landscape (~904px) stay below 950. */
+  @media (min-width:950px){
     .desktop-only{display:block;}
     .wrap{max-width:1180px;padding:26px 28px 16px;}
     footer{max-width:1180px;}
@@ -1349,7 +1352,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-31-desktop';
+const FRONTEND_VERSION = '2026-12-31-desktop-fix';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat

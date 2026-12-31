@@ -362,11 +362,12 @@ textarea.text-input:focus, input.text-input:focus{outline:none; border-color:var
   box-shadow:0 8px 26px rgba(0,0,0,.28);
 }
 
-/* ---------- Desktop wide layout (>=1024px only) ----------
+/* ---------- Desktop wide layout (>=950px only) ----------
    Owner 2026-12-31: left menu, centre posts, right suggestions.
-   Below 1024px nothing here applies — mobile feed is unchanged. */
+   Below 950px nothing here applies — mobile feed is unchanged.
+   950 so Chrome Android Desktop site (980px viewport) triggers it. */
 .desktop-suggestions{display:none;}
-@media (min-width:1024px){
+@media (min-width:950px){
   .topbar{max-width:none;padding:12px 28px;margin-left:-248px;z-index:41;}
   body{padding-left:248px;}
   .app{max-width:720px;padding:22px 18px 48px;
@@ -389,6 +390,6 @@ textarea.text-input:focus, input.text-input:focus{outline:none; border-color:var
   .desktop-suggestions .empty-note{color:var(--muted);font-size:14px;line-height:1.55;}
   .toast{bottom:28px;}
 }
-@media (min-width:1024px) and (max-width:1420px){
+@media (min-width:950px) and (max-width:1420px){
   .desktop-suggestions{display:none;}
 }
