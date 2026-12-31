@@ -89,6 +89,7 @@
   body.chat-open .wrap{padding-top:10px; padding-bottom:10px; flex:1 1 auto; min-height:0;}
   body.chat-open footer{display:none;}
   .hidden{display:none !important;}
+  .desktop-only{display:none;}
 
   header.top{display:flex; align-items:center; gap:10px; padding:6px 2px 18px;}
   .logo{width:40px;height:40px;border-radius:12px;background:var(--green);color:#fff;
@@ -956,6 +957,73 @@
   .ban-status{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
     padding:16px;margin-top:14px;font-size:14.5px;line-height:1.55;}
   .ban-status .btn{margin-top:12px;}
+  /* ---------- Desktop wide layout (>=1024px only) ----------
+     Owner 2026-12-31: wide two/three-column desktop version per the
+     approved demos. Everything below is inside this media query, so
+     phones/tablets below 1024px keep the exact previous layout. */
+  @media (min-width:1024px){
+    .desktop-only{display:block;}
+    .wrap{max-width:1180px;padding:26px 28px 16px;}
+    footer{max-width:1180px;}
+    header.top{padding-bottom:22px;}
+    .logo{width:46px;height:46px;font-size:20px;}
+    .brand{font-size:23px;}
+    /* Home: hero left, Why Nawabian right, ad + friends below */
+    #view-home{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);
+      column-gap:20px;align-items:start;}
+    #view-home>header.top{grid-column:1/-1;}
+    #view-home>.announcement-banner{grid-column:1/-1;}
+    #view-home>.hero-card{grid-column:1;padding:34px 36px;border-radius:22px;margin-bottom:20px;}
+    h1.hero{font-size:46px;line-height:1.08;margin:6px 0 14px;max-width:12ch;}
+    .lead{font-size:17px;}
+    .features{gap:13px;margin-top:20px;}
+    .features li{font-size:15.5px;}
+    #view-home .hero-card .btn{width:auto;min-width:280px;padding:16px 34px;}
+    .why-panel{grid-column:2;background:#07352a;color:#fff;border-radius:22px;
+      padding:30px 28px;margin-bottom:20px;box-shadow:0 2px 10px var(--shadow);}
+    html[data-theme="dark"] .why-panel{background:#0d2a21;border:1px solid var(--line);}
+    .why-panel h2{font-size:24px;margin-bottom:18px;letter-spacing:-.01em;}
+    .why-panel .why-item{display:block;background:rgba(255,255,255,.09);color:#fff;
+      border-radius:12px;padding:14px 16px;margin-bottom:11px;font-size:15.5px;
+      font-weight:600;text-decoration:none;}
+    a.why-item:hover{background:rgba(255,255,255,.16);}
+    #view-home>.ad-card{grid-column:1/-1;margin-bottom:20px;}
+    #view-home>#friends-card{grid-column:1/-1;padding:24px 28px;border-radius:22px;}
+    /* Rules / saved / ban stay readable, not stretched full width */
+    #view-rules,#view-saved,#view-ban,#view-maintenance{max-width:760px;margin:0 auto;width:100%;}
+    /* Chat: friends left, conversation centre, games right */
+    body.chat-open .wrap{max-width:1280px;padding:16px 22px;}
+    #view-chat{display:grid;grid-template-columns:250px minmax(0,1fr) 250px;
+      grid-template-rows:auto minmax(0,1fr);column-gap:16px;min-height:0;}
+    #view-chat>.chat-head{grid-column:1/-1;grid-row:1;}
+    .desktop-friends{grid-column:1;grid-row:2;background:var(--card);
+      border:1px solid var(--line);border-radius:20px;padding:20px 18px;
+      overflow-y:auto;min-height:0;box-shadow:0 2px 10px var(--shadow);}
+    .desktop-friends h2,.desktop-games h2{font-size:17px;margin-bottom:14px;}
+    .desktop-friend{display:flex;align-items:center;gap:11px;padding:9px 0;}
+    .desktop-friend .meta{min-width:0;}
+    .desktop-friend .name{font-weight:700;font-size:15px;overflow-wrap:anywhere;}
+    .desktop-friend .status{font-size:12.5px;color:var(--muted);}
+    .desktop-friend .status.on{color:var(--green-dark);font-weight:700;}
+    .desktop-friends .empty-note{color:var(--muted);font-size:14px;line-height:1.55;}
+    #chat-searching{grid-column:2;grid-row:2;align-self:center;}
+    #chat-main{grid-column:2;grid-row:2;min-height:0;
+      background:var(--card);border:1px solid var(--line);border-radius:20px;
+      padding:16px 18px 14px;box-shadow:0 2px 10px var(--shadow);}
+    html[data-theme="dark"] #chat-main{background:transparent;}
+    .msg{max-width:68%;}
+    .desktop-games{grid-column:3;grid-row:2;background:#07352a;color:#fff;
+      border-radius:20px;padding:20px 18px;overflow-y:auto;min-height:0;
+      box-shadow:0 2px 10px var(--shadow);}
+    html[data-theme="dark"] .desktop-games{background:#0d2a21;border:1px solid var(--line);}
+    .desktop-games button{display:block;width:100%;text-align:left;border:none;
+      background:rgba(255,255,255,.09);color:#fff;border-radius:11px;
+      padding:12px 14px;margin-bottom:9px;font-size:15px;font-weight:600;
+      cursor:pointer;font-family:inherit;}
+    .desktop-games button:hover{background:rgba(255,255,255,.18);}
+    .msg-action-bar{max-width:760px;border-radius:20px 20px 0 0;}
+    .modal{max-width:460px;}
+  }
 </style>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
@@ -985,7 +1053,7 @@
 
     <div class="announcement-banner hidden" id="announcement-banner" role="status"></div>
 
-    <div class="card">
+    <div class="card hero-card">
       <h1 class="hero">Chat with a random stranger.</h1>
       <p class="lead">No signup, no profiles, no history. You are matched with one
         stranger for a private text conversation — and when the chat ends, it is gone.</p>
@@ -1000,6 +1068,14 @@
       <p class="note center" style="margin-top:12px">18+ only. Text chat only — no photos, no calls.</p>
       <button class="btn small secondary hidden" id="btn-install" type="button" style="display:block;margin:12px auto 0">Install app</button>
     </div>
+
+    <aside class="desktop-only why-panel" aria-label="Why Nawabian">
+      <h2>Why Nawabian?</h2>
+      <span class="why-item">College community</span>
+      <span class="why-item">7 games in chat</span>
+      <a class="why-item" href="/feed/">Anonymous feed</a>
+      <span class="why-item">Friends &amp; notifications</span>
+    </aside>
 
     <div class="ad-card hidden" id="home-ad">
       <img class="ad-img hidden" id="home-ad-img" alt="" loading="lazy">
@@ -1106,6 +1182,22 @@
         </label>
       </div>
     </div>
+
+    <aside class="desktop-only desktop-friends" aria-label="Your friends">
+      <h2>Your friends</h2>
+      <div id="desktop-friends-list"></div>
+      <p class="empty-note" id="desktop-friends-empty">No friends saved yet.</p>
+    </aside>
+    <aside class="desktop-only desktop-games" aria-label="Play a game">
+      <h2>Play a game</h2>
+      <button type="button" data-desktop-game="tictactoe">Tic-Tac-Toe</button>
+      <button type="button" data-desktop-game="connect4">Connect 4</button>
+      <button type="button" data-desktop-game="ludo">Ludo</button>
+      <button type="button" data-desktop-game="guti16">16 Guti</button>
+      <button type="button" data-desktop-game="chess">Chess</button>
+      <button type="button" data-desktop-game="dotsboxes">Dots &amp; Boxes</button>
+      <button type="button" data-desktop-game="uno">Uno</button>
+    </aside>
 
     <div id="chat-searching" class="center hidden">
       <div class="spinner"></div>
@@ -1257,7 +1349,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-31-og-image-v2';
+const FRONTEND_VERSION = '2026-12-31-desktop';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -5049,6 +5141,33 @@ function renderFriends() {
   const list = $('friends-list');
   list.innerHTML = '';
   $('friends-empty').classList.toggle('hidden', friends.length > 0);
+  // Desktop chat sidebar mirrors the same friends (display only).
+  const dList = $('desktop-friends-list');
+  if (dList) {
+    dList.innerHTML = '';
+    $('desktop-friends-empty').classList.toggle('hidden', friends.length > 0);
+    friends.forEach((f) => {
+      const online = !f.stale && !!presence[f.pairId];
+      const row = document.createElement('div');
+      row.className = 'desktop-friend';
+      const av = document.createElement('div');
+      av.className = 'avatar';
+      av.textContent = (f.nickname || 'F').charAt(0).toUpperCase();
+      const dot = document.createElement('span');
+      dot.className = 'presence' + (online ? ' on' : '');
+      av.appendChild(dot);
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      const nm = document.createElement('div');
+      nm.className = 'name'; nm.textContent = f.nickname;
+      const st = document.createElement('div');
+      st.className = 'status' + (online ? ' on' : '');
+      st.textContent = f.stale ? 'No longer available' : online ? 'online' : 'offline';
+      meta.appendChild(nm); meta.appendChild(st);
+      row.appendChild(av); row.appendChild(meta);
+      dList.appendChild(row);
+    });
+  }
   friends.forEach((f) => {
     const stale = !!f.stale;
     const online = !stale && !!presence[f.pairId];
@@ -5464,6 +5583,18 @@ $('menu-game').onclick = () => {
   ]);
   if (kbOpen) setTimeout(openPicker, 300); else openPicker();
 };
+// Desktop games sidebar: same invite path as the picker.
+document.querySelectorAll('[data-desktop-game]').forEach((b) => {
+  b.onclick = () => {
+    if (!inChat) { toast('Games can only be played while you are connected to someone.'); return; }
+    if (gameState && gameState.status === 'playing') {
+      if (!$('game-slot').querySelector('.game-panel')) renderGame(gameState);
+      toast('A game is already going on in this chat.');
+      return;
+    }
+    send({ type: 'game_invite', game: b.dataset.desktopGame });
+  };
+});
 $('menu-save').onclick = () => {
   closeChatMenu();
   saveCurrentChat();

@@ -361,3 +361,34 @@ textarea.text-input:focus, input.text-input:focus{outline:none; border-color:var
   max-width:min(92vw,480px); text-align:center;
   box-shadow:0 8px 26px rgba(0,0,0,.28);
 }
+
+/* ---------- Desktop wide layout (>=1024px only) ----------
+   Owner 2026-12-31: left menu, centre posts, right suggestions.
+   Below 1024px nothing here applies — mobile feed is unchanged. */
+.desktop-suggestions{display:none;}
+@media (min-width:1024px){
+  .topbar{max-width:none;padding:12px 28px;margin-left:-248px;z-index:41;}
+  body{padding-left:248px;}
+  .app{max-width:720px;padding:22px 18px 48px;
+    margin-left:max(36px,calc((100vw - 248px - 720px - 328px)/2));margin-right:auto;}
+  .bottom-nav{left:0;right:auto;top:67px;bottom:0;width:248px;max-width:248px;
+    flex-direction:column;justify-content:flex-start;gap:6px;
+    border-top:none;border-right:1px solid var(--line);padding:24px 16px 20px;}
+  .bottom-nav a{flex:0 0 auto;flex-direction:row;justify-content:flex-start;
+    gap:13px;padding:13px 16px;font-size:16px;font-weight:700;color:var(--ink);
+    border-top:none;border-radius:12px;margin-top:0;}
+  .bottom-nav a:hover{background:var(--hover);}
+  .bottom-nav a.active{background:var(--green);color:#fff;border-top-color:transparent;}
+  .bottom-nav a.active:hover{background:var(--green-dark);}
+  .desktop-suggestions{display:block;position:fixed;top:96px;right:28px;
+    width:300px;background:var(--card);border:1px solid var(--line);
+    border-radius:20px;padding:20px 18px;box-shadow:0 2px 10px var(--shadow);
+    max-height:calc(100dvh - 124px);overflow-y:auto;}
+  .desktop-suggestions h2{font-size:17px;margin-bottom:8px;}
+  .desktop-suggestions .person-row{padding:11px 2px;}
+  .desktop-suggestions .empty-note{color:var(--muted);font-size:14px;line-height:1.55;}
+  .toast{bottom:28px;}
+}
+@media (min-width:1024px) and (max-width:1420px){
+  .desktop-suggestions{display:none;}
+}

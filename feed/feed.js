@@ -1301,6 +1301,50 @@
     return request.catch(function (err) { showError(err.message); });
   }
 
+
+  /* Desktop (>=1421px) right-hand Suggestions panel, per the approved
+     demo. Created only on wide screens; phones never fetch or see it. */
+  function loadDesktopSuggestions() {
+    if (!window.matchMedia || !window.matchMedia('(min-width:1421px)').matches) return;
+    if (document.querySelector('.desktop-suggestions')) return;
+    var aside = document.createElement('aside');
+    aside.className = 'desktop-suggestions';
+    aside.setAttribute('aria-label', 'Suggestions');
+    aside.innerHTML = '<h2>Suggestions</h2><p class="empty-note">Loading…</p>';
+    document.body.appendChild(aside);
+    apiGet('/api/feed/friends').then(function (data) {
+      var suggestions = (data.suggestions || []).slice(0, 6);
+      if (!suggestions.length) {
+        aside.innerHTML = '<h2>Suggestions</h2>' +
+          '<p class="empty-note">No suggestions right now.</p>';
+        return;
+      }
+      aside.innerHTML = '<h2>Suggestions</h2>' + suggestions.map(function (person) {
+        return personRowHtml(person, '',
+          '<button type="button" class="btn small" data-add>Add friend</button>');
+      }).join('');
+      $all('.person-row', aside).forEach(function (row) {
+        var profileId = row.getAttribute('data-person-id');
+        var btn = $('[data-add]', row);
+        btn.addEventListener('click', function () {
+          btn.disabled = true;
+          apiPost('/api/feed/friends/request', { profileId: profileId })
+            .then(function () {
+              btn.textContent = 'Request sent';
+              toast('Friend request sent.');
+            })
+            .catch(function (err) {
+              btn.disabled = false;
+              toast(err.message);
+            });
+        });
+      });
+    }).catch(function () {
+      aside.innerHTML = '<h2>Suggestions</h2>' +
+        '<p class="empty-note">No suggestions right now.</p>';
+    });
+  }
+
   function boot() {
     showLoading();
     apiGet('/api/feed/me').then(function (data) {
@@ -1318,6 +1362,7 @@
         return;
       }
       return loadPage().then(function () {
+        loadDesktopSuggestions();
         if (enforcement && page === 'notifications') {
           var banner = document.createElement('div');
           banner.className = 'banner';
