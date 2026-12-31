@@ -610,6 +610,65 @@
   .dots-line.red .bar{background:#e8262d;} .dots-line.blue .bar{background:#2563eb;}
   .dots-line.last .bar{box-shadow:0 0 0 2px rgba(250,204,21,.85);}
   .dots-line:disabled{cursor:default;}
+
+  /* Uno: dark table like the owner demo, opponent backs on top,
+     draw/discard centre, own hand fanned at the bottom. */
+  .game-panel.uno-panel{padding:8px 10px 10px;margin-top:4px;
+    background:#0b3d2e;border-color:#0b3d2e;color:#eafff5;}
+  .uno-panel .game-title{color:#fff;}
+  .uno-panel .game-status{color:#fde68a;margin-bottom:4px;}
+  .uno-panel .ludo-close-x,.uno-panel .ludo-sound-toggle{color:#d1fae5;}
+  .uno-name{text-align:center;font-weight:800;font-size:14px;color:#d1fae5;}
+  .uno-backs{display:flex;justify-content:center;padding:6px 0 2px;min-height:64px;}
+  .uno-card{position:relative;width:54px;height:80px;border-radius:9px;flex:0 0 auto;
+    border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.4);
+    font-family:inherit;padding:0;overflow:hidden;}
+  .uno-card.back{background:#111827;margin-left:-26px;}
+  .uno-card.back:first-child{margin-left:0;}
+  .uno-card.back::after{content:'UNO';position:absolute;inset:14px 4px;
+    border:3px solid #e8262d;border-radius:50%;color:#fff;font-weight:900;
+    font-size:11px;display:flex;align-items:center;justify-content:center;
+    transform:rotate(-18deg);}
+  .uno-count{text-align:center;color:#a7f3d0;font-size:13px;font-weight:700;}
+  .uno-center{display:flex;justify-content:center;gap:44px;padding:10px 0 4px;}
+  .uno-pile{text-align:center;}
+  .uno-pile .uno-card{width:66px;height:98px;}
+  .uno-pile .lbl{color:#d1fae5;font-weight:700;font-size:13.5px;margin-top:5px;}
+  button.uno-card{cursor:pointer;touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;}
+  button.uno-card:disabled{cursor:default;}
+  .uno-card.red{background:#e8262d;} .uno-card.yellow{background:#f5b301;}
+  .uno-card.green{background:#1faa59;} .uno-card.blue{background:#2563eb;}
+  .uno-card.wild{background:#111827;}
+  .uno-card .oval{position:absolute;inset:13px 5px;background:#fff;border-radius:50%;
+    transform:rotate(-18deg);display:flex;align-items:center;justify-content:center;}
+  .uno-card .oval span{transform:rotate(18deg);font-weight:900;font-size:21px;}
+  .uno-card.red .oval span{color:#e8262d;} .uno-card.yellow .oval span{color:#d97706;}
+  .uno-card.green .oval span{color:#15803d;} .uno-card.blue .oval span{color:#2563eb;}
+  .uno-card.wild .oval span{color:#111827;font-size:14px;}
+  .uno-card .corner{position:absolute;top:3px;left:6px;color:#fff;
+    font-weight:900;font-size:13px;z-index:1;}
+  .uno-card .corner.br{top:auto;left:auto;bottom:3px;right:6px;transform:rotate(180deg);}
+  .uno-hand{display:flex;justify-content:flex-start;overflow-x:auto;
+    padding:16px 8px 8px;scrollbar-width:none;}
+  .uno-hand::-webkit-scrollbar{display:none;}
+  .uno-hand .uno-card{margin-left:-18px;transition:transform .15s ease;}
+  .uno-hand .uno-card:first-child{margin-left:0;}
+  .uno-hand .uno-card.playable{transform:translateY(-10px);
+    box-shadow:0 0 0 3px #facc15,0 6px 12px rgba(0,0,0,.45);}
+  .uno-hand .uno-card.dim{filter:brightness(.62);}
+  .uno-bottom{display:flex;align-items:center;justify-content:space-between;
+    gap:10px;padding:4px 2px 0;flex-wrap:wrap;}
+  .uno-btn{background:#e8262d;color:#fff;border:2px solid #fff;border-radius:99px;
+    font-weight:900;font-size:16px;padding:9px 26px;cursor:pointer;font-family:inherit;}
+  .uno-btn:disabled{opacity:.35;cursor:default;}
+  .uno-btn.called{background:#facc15;color:#111827;}
+  .uno-colors{display:flex;gap:9px;align-items:center;}
+  .uno-colors .dot{width:36px;height:36px;border-radius:50%;border:2.5px solid #fff;
+    cursor:pointer;padding:0;}
+  .uno-colors .dot.red{background:#e8262d;} .uno-colors .dot.yellow{background:#f5b301;}
+  .uno-colors .dot.green{background:#1faa59;} .uno-colors .dot.blue{background:#2563eb;}
+  .uno-pick-lbl{color:#d1fae5;font-size:12.5px;font-weight:700;width:100%;text-align:right;}
   /* Ludo board (classic board style, owner's reference): blue TL,
      red TR, yellow BL, green BR yards, white inner boxes, solid
      home lanes, star safe squares, arrows, pawn tokens. */
@@ -1160,7 +1219,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-30-dots-boxes';
+const FRONTEND_VERSION = '2026-12-31-uno';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -3672,7 +3731,7 @@ const GAME_RULES = {
 };
 function clearGame() {
   gameState = null;
-  prevLudoTokens = null; prevLudoSeq = -1; boardGameSel = null; boardWinSoundKey='';
+  prevLudoTokens = null; prevLudoSeq = -1; boardGameSel = null; boardWinSoundKey=''; unoPendingWild = null;
   const slot = $('game-slot');
   if (slot) slot.innerHTML = '';
 }
@@ -4335,6 +4394,151 @@ function renderDots(panel, state) {
   ownRow.appendChild(boardChip(yourColor, 'You', scores.you));
   panel.appendChild(ownRow);
 }
+
+let unoPendingWild = null; // hand index of a tapped wild awaiting a color
+const UNO_LABEL = { skip: 'Skip', reverse: 'Rev', draw2: '+2',
+  wild: 'Wild', wild4: '+4' };
+function unoCardEl(card, asButton) {
+  const el = document.createElement(asButton ? 'button' : 'div');
+  if (asButton) el.type = 'button';
+  const isWild = card.value === 'wild' || card.value === 'wild4';
+  el.className = 'uno-card ' + (isWild ? 'wild' : card.color);
+  const label = UNO_LABEL[card.value] || card.value;
+  const corner = card.value === 'skip' ? 'S' : card.value === 'reverse' ? 'R'
+    : card.value === 'wild' ? 'W' : label;
+  el.innerHTML = '<span class="corner"></span><span class="oval"><span></span></span>'
+    + '<span class="corner br"></span>';
+  el.querySelectorAll('.corner').forEach((c) => { c.textContent = corner; });
+  el.querySelector('.oval span').textContent = label;
+  el.setAttribute('aria-label',
+    (isWild ? '' : card.color + ' ') + label + ' card');
+  return el;
+}
+function renderUno(panel, state) {
+  const u = state.uno;
+  if (!u) return;
+  const oppName = document.createElement('div');
+  oppName.className = 'uno-name';
+  oppName.textContent = 'Stranger' + (u.unoCalled.partner ? ' — UNO!' : '');
+  panel.appendChild(oppName);
+  const backs = document.createElement('div');
+  backs.className = 'uno-backs';
+  for (let i = 0; i < Math.min(u.partnerCount, 12); i++) {
+    const b = document.createElement('div');
+    b.className = 'uno-card back';
+    backs.appendChild(b);
+  }
+  panel.appendChild(backs);
+  const oppCount = document.createElement('div');
+  oppCount.className = 'uno-count';
+  oppCount.textContent = u.partnerCount + (u.partnerCount === 1 ? ' card' : ' cards');
+  panel.appendChild(oppCount);
+  const center = document.createElement('div');
+  center.className = 'uno-center';
+  const drawPile = document.createElement('div');
+  drawPile.className = 'uno-pile';
+  const drawBtn = document.createElement('button');
+  drawBtn.type = 'button';
+  drawBtn.className = 'uno-card back';
+  drawBtn.disabled = !u.canDraw;
+  drawBtn.setAttribute('aria-label', 'Draw a card');
+  drawBtn.addEventListener('pointerdown', blurComposerForGame);
+  drawBtn.onclick = () => { ludoPlaySound('hop'); send({ type: 'game_draw' }); };
+  const drawLbl = document.createElement('div');
+  drawLbl.className = 'lbl'; drawLbl.textContent = 'Draw';
+  drawPile.append(drawBtn, drawLbl);
+  const discPile = document.createElement('div');
+  discPile.className = 'uno-pile';
+  const topCard = unoCardEl(u.top, false);
+  // A played wild shows the chosen color as its face color.
+  if ((u.top.value === 'wild' || u.top.value === 'wild4') && u.currentColor) {
+    topCard.classList.remove('wild');
+    topCard.classList.add(u.currentColor);
+  }
+  const topLbl = document.createElement('div');
+  topLbl.className = 'lbl';
+  topLbl.textContent = u.currentColor[0].toUpperCase() + u.currentColor.slice(1)
+    + ' ' + (UNO_LABEL[u.top.value] || u.top.value);
+  discPile.append(topCard, topLbl);
+  center.append(drawPile, discPile);
+  panel.appendChild(center);
+  const hand = document.createElement('div');
+  hand.className = 'uno-hand';
+  u.hand.forEach((card, i) => {
+    const btn = unoCardEl(card, true);
+    const playable = state.yourTurn && u.playable.includes(i);
+    if (playable) btn.classList.add('playable');
+    else if (state.yourTurn) btn.classList.add('dim');
+    btn.disabled = !playable;
+    btn.addEventListener('pointerdown', blurComposerForGame);
+    btn.onclick = () => {
+      if (card.value === 'wild' || card.value === 'wild4') {
+        unoPendingWild = i;
+        renderGame(state);
+        return;
+      }
+      unoPendingWild = null;
+      ludoPlaySound(card.value === 'draw2' || card.value === 'skip'
+        || card.value === 'reverse' ? 'capture' : 'hop');
+      send({ type: 'game_move', card: i });
+    };
+    hand.appendChild(btn);
+  });
+  panel.appendChild(hand);
+  const ownCount = document.createElement('div');
+  ownCount.className = 'uno-count';
+  ownCount.textContent = 'You • ' + u.hand.length
+    + (u.hand.length === 1 ? ' card' : ' cards');
+  panel.appendChild(ownCount);
+  const bottom = document.createElement('div');
+  bottom.className = 'uno-bottom';
+  const unoBtn = document.createElement('button');
+  unoBtn.type = 'button';
+  unoBtn.className = 'uno-btn' + (u.unoCalled.you ? ' called' : '');
+  unoBtn.textContent = 'UNO!';
+  unoBtn.disabled = u.unoCalled.you || u.hand.length > 2
+    || state.status !== 'playing';
+  unoBtn.addEventListener('pointerdown', blurComposerForGame);
+  unoBtn.onclick = () => { ludoPlaySound('home'); send({ type: 'game_uno' }); };
+  bottom.appendChild(unoBtn);
+  if (u.canPass) {
+    const passBtn = document.createElement('button');
+    passBtn.type = 'button';
+    passBtn.className = 'btn secondary';
+    passBtn.textContent = 'Pass';
+    passBtn.addEventListener('pointerdown', blurComposerForGame);
+    passBtn.onclick = () => send({ type: 'game_pass' });
+    bottom.appendChild(passBtn);
+  }
+  if (unoPendingWild !== null && state.yourTurn
+      && u.hand[unoPendingWild]
+      && (u.hand[unoPendingWild].value === 'wild'
+        || u.hand[unoPendingWild].value === 'wild4')) {
+    const colors = document.createElement('div');
+    colors.className = 'uno-colors';
+    ['red', 'yellow', 'green', 'blue'].forEach((color) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'dot ' + color;
+      dot.setAttribute('aria-label', 'Pick ' + color);
+      dot.addEventListener('pointerdown', blurComposerForGame);
+      dot.onclick = () => {
+        const idx = unoPendingWild;
+        unoPendingWild = null;
+        ludoPlaySound('capture');
+        send({ type: 'game_move', card: idx, color });
+      };
+      colors.appendChild(dot);
+    });
+    const lbl = document.createElement('div');
+    lbl.className = 'uno-pick-lbl';
+    lbl.textContent = 'Pick a color';
+    const wrapC = document.createElement('div');
+    wrapC.append(colors, lbl);
+    bottom.appendChild(wrapC);
+  }
+  panel.appendChild(bottom);
+}
 const CHESS_GLYPH = { K:'♚', Q:'♛', R:'♜', B:'♝', N:'♞', P:'♟' };
 function renderChess(panel, state) {
   const yourColor = state.yourMark; // white | black
@@ -4458,12 +4662,13 @@ function renderGame(state) {
   // the only notice, so those still render.
   if (state.status === 'finished' && state.partnerRematchRequested
       && !state.rematchRequested
-      && ['ludo', 'guti16', 'chess', 'dotsboxes'].includes(state.game)) return;
+      && ['ludo', 'guti16', 'chess', 'dotsboxes', 'uno'].includes(state.game)) return;
   const panel = document.createElement('div');
   panel.className = 'game-panel'
-    + (state.game === 'guti16' ? ' guti-panel' : state.game === 'dotsboxes' ? ' dots-panel' : '');
+    + (state.game === 'guti16' ? ' guti-panel' : state.game === 'dotsboxes' ? ' dots-panel'
+      : state.game === 'uno' ? ' uno-panel' : '');
   const isLudo = state.game === 'ludo';
-  const isBoard = state.game === 'guti16' || state.game === 'chess' || state.game === 'dotsboxes';
+  const isBoard = state.game === 'guti16' || state.game === 'chess' || state.game === 'dotsboxes' || state.game === 'uno';
   const closeGameNow = () => { send({ type: 'game_close' }); clearGame(); };
   {
     // Heading for EVERY game: drawn speaker left, title centre,
@@ -4473,7 +4678,9 @@ function renderGame(state) {
     heading.className = 'ludo-heading';
     const title = document.createElement('div');
     title.className = 'game-title';
-    if (state.game === 'tictactoe') {
+    if (state.game === 'uno') {
+      setGameTitle(title, state.name, null);
+    } else if (state.game === 'tictactoe') {
       setGameTitle(title, state.name + ' — you are ' + state.yourMark, null);
     } else {
       setGameTitle(title, state.name + ' — you are', state.yourMark);
@@ -4528,6 +4735,23 @@ function renderGame(state) {
   } else if (state.status === 'finished') {
     status.textContent = state.draw ? "It's a draw!"
       : state.winner === 'you' ? 'You win!' : 'Stranger wins this time.';
+  } else if (state.game === 'uno') {
+    const la = state.uno && state.uno.lastAction;
+    const note = !la ? ''
+      : la.type === 'uno_penalty' && la.by === 'you'
+        ? 'No UNO call — you drew 2! '
+        : la.type === 'uno_penalty' ? 'Stranger forgot UNO and drew 2. '
+        : la.type === 'uno_call' && la.by === 'partner' ? 'Stranger called UNO! '
+        : la.type === 'draw2' && la.by === 'partner' ? 'Stranger played +2. '
+        : la.type === 'wild4' && la.by === 'partner' ? 'Stranger played +4. '
+        : (la.type === 'skip' || la.type === 'reverse') && la.by === 'partner'
+          ? 'You were skipped. ' : '';
+    status.textContent = note + (state.yourTurn
+      ? (state.uno && state.uno.canDraw ? 'Your turn — tap Draw'
+        : state.uno && state.uno.hand.length === 2 && !state.uno.unoCalled.you
+          ? 'Your turn — press UNO! first'
+          : 'Your turn')
+      : "Stranger's turn…");
   } else if (isBoard) {
     status.textContent = state.yourTurn
       ? (state.chess && state.chess.check ? 'Check! Your turn' : 'Your turn')
@@ -4572,13 +4796,14 @@ function renderGame(state) {
     const yourColor = state.yourMark;
     const partnerColor = state.game === 'chess'
       ? (yourColor === 'white' ? 'black' : 'white')
-      : state.game === 'guti16' || state.game === 'dotsboxes'
+      : state.game === 'guti16' || state.game === 'dotsboxes' || state.game === 'uno'
         ? (yourColor === 'red' ? 'blue' : 'red')
         : (yourColor === 'red' ? 'yellow' : 'red');
     const pts = (who) => state.ludo && state.ludo.points ? state.ludo.points[who]
       : state.guti ? 16 - state.guti.counts[who === 'you' ? 'partner' : 'you']
       : state.chess ? state.chess.captured[who]
-      : state.dots ? state.dots.scores[who] : 0;
+      : state.dots ? state.dots.scores[who]
+      : state.uno ? (who === 'you' ? state.uno.hand.length : state.uno.partnerCount) : 0;
     scoreRow.appendChild(ludoPlayerChip(yourColor, 'You', pts('you')));
     scoreRow.appendChild(ludoPlayerChip(partnerColor, 'Stranger', pts('partner')));
     end.append(trophy, winText, scoreRow);
@@ -4604,6 +4829,8 @@ function renderGame(state) {
     renderChess(panel, state);
   } else if (state.game === 'dotsboxes') {
     renderDots(panel, state);
+  } else if (state.game === 'uno') {
+    renderUno(panel, state);
   } else {
     const board = document.createElement('div');
     board.className = 'game-board ' + (state.game === 'tictactoe' ? 'ttt' : 'c4');
@@ -5160,6 +5387,10 @@ const GAME_ICONS = {
     + '<circle cx="10" cy="38" r="2.6" fill="#111827" stroke="none"/>'
     + '<circle cx="24" cy="38" r="2.6" fill="#111827" stroke="none"/>'
     + '<circle cx="38" cy="38" r="2.6" fill="#111827" stroke="none"/></svg>',
+  uno: '<svg viewBox="0 0 48 48" fill="none" stroke="#0e7a5f" stroke-width="3" stroke-linecap="round">'
+    + '<rect x="7" y="10" width="20" height="30" rx="4" transform="rotate(-10 17 25)"/>'
+    + '<rect x="22" y="8" width="20" height="30" rx="4" fill="#fff" transform="rotate(8 32 23)"/>'
+    + '<ellipse cx="32" cy="23" rx="6.5" ry="9" stroke="#e8262d" transform="rotate(-14 32 23)"/></svg>',
   chess: '<svg viewBox="0 0 48 48" fill="none" stroke="#0e7a5f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M15 41v-6c0-4 2-6.5 4.5-8.5L15 21l5.5-9 3.5 3.5L29 12c4 2 6.5 6 6.5 10.5L30 26h-5.5L27 34v7z"/>'
     + '<path d="M12 41h24"/><circle cx="26" cy="18" r="1.8" fill="#0e7a5f" stroke="none"/></svg>',
@@ -5188,6 +5419,7 @@ $('menu-game').onclick = () => {
     { label: '16 Guti', icon: GAME_ICONS.guti16, fn: () => send({ type: 'game_invite', game: 'guti16' }) },
     { label: 'Chess', icon: GAME_ICONS.chess, fn: () => send({ type: 'game_invite', game: 'chess' }) },
     { label: 'Dots & Boxes', icon: GAME_ICONS.dotsboxes, fn: () => send({ type: 'game_invite', game: 'dotsboxes' }) },
+    { label: 'Uno', icon: GAME_ICONS.uno, fn: () => send({ type: 'game_invite', game: 'uno' }) },
     { label: 'Cancel', fn: () => {} },
   ]);
   if (kbOpen) setTimeout(openPicker, 300); else openPicker();
