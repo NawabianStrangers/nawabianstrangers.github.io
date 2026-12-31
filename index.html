@@ -90,6 +90,7 @@
   body.chat-open footer{display:none;}
   .hidden{display:none !important;}
   .desktop-only{display:none;}
+  .home-side{display:contents;}
 
   header.top{display:flex; align-items:center; gap:10px; padding:6px 2px 18px;}
   .logo{width:40px;height:40px;border-radius:12px;background:var(--green);color:#fff;
@@ -971,38 +972,50 @@
     header.top{padding-bottom:22px;}
     .logo{width:46px;height:46px;font-size:20px;}
     .brand{font-size:23px;}
-    /* Home: hero left, Why Nawabian right, ad + friends below */
+    /* Home: hero left; right column (FAQ, ad, friends) same height
+       as the hero, FAQ and friends scrolling inside their boxes.
+       Owner 2026-12-31 fixes: Why panel replaced by Common questions,
+       ad + friends moved into the right column filling the empty
+       space, Start button centred at the same size. */
     #view-home{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);
-      column-gap:20px;align-items:start;}
+      column-gap:20px;align-items:stretch;}
     #view-home>header.top{grid-column:1/-1;}
     #view-home>.announcement-banner{grid-column:1/-1;}
-    #view-home>.hero-card{grid-column:1;padding:34px 36px;border-radius:22px;margin-bottom:20px;}
+    #view-home>.hero-card{grid-column:1;padding:34px 36px;border-radius:22px;margin-bottom:0;}
+    .home-side{grid-column:2;display:flex;flex-direction:column;gap:16px;min-height:0;}
     h1.hero{font-size:46px;line-height:1.08;margin:6px 0 14px;max-width:12ch;}
     .lead{font-size:17px;}
     .features{gap:13px;margin-top:20px;}
     .features li{font-size:15.5px;}
-    #view-home .hero-card .btn{width:auto;min-width:280px;padding:16px 34px;}
-    .why-panel{grid-column:2;background:#07352a;color:#fff;border-radius:22px;
-      padding:30px 28px;margin-bottom:20px;box-shadow:0 2px 10px var(--shadow);}
-    html[data-theme="dark"] .why-panel{background:#0d2a21;border:1px solid var(--line);}
-    .why-panel h2{font-size:24px;margin-bottom:18px;letter-spacing:-.01em;}
-    .why-panel .why-item{display:block;background:rgba(255,255,255,.09);color:#fff;
-      border-radius:12px;padding:14px 16px;margin-bottom:11px;font-size:15.5px;
-      font-weight:600;text-decoration:none;}
-    a.why-item:hover{background:rgba(255,255,255,.16);}
-    #view-home>.ad-card{grid-column:1/-1;margin-bottom:20px;}
-    #view-home>#friends-card{grid-column:1/-1;padding:24px 28px;border-radius:22px;}
+    #view-home .hero-card #btn-start{width:auto;min-width:280px;padding:16px 34px;margin-left:auto;margin-right:auto;}
+    .faq-panel{background:#07352a;color:#fff;border-radius:22px;
+      padding:24px 24px 14px;box-shadow:0 2px 10px var(--shadow);
+      flex:1 1 0;min-height:0;display:flex;flex-direction:column;}
+    html[data-theme="dark"] .faq-panel{background:#0d2a21;border:1px solid var(--line);}
+    .faq-panel h2{font-size:21px;margin-bottom:12px;letter-spacing:-.01em;flex:0 0 auto;}
+    .faq-panel .faq-scroll{overflow-y:auto;min-height:0;padding-right:4px;}
+    .faq-panel details{background:rgba(255,255,255,.09);border-radius:12px;
+      padding:11px 14px;margin-bottom:9px;}
+    .faq-panel summary{cursor:pointer;font-size:14.5px;font-weight:600;line-height:1.45;}
+    .faq-panel .faq-a{font-size:13.5px;line-height:1.55;color:rgba(255,255,255,.85);margin-top:8px;}
+    .faq-panel .faq-note{font-size:14px;color:rgba(255,255,255,.8);line-height:1.55;}
+    .faq-panel .faq-note a{color:#7ee2c0;font-weight:700;}
+    .home-side>.ad-card{margin-bottom:0;flex:0 0 auto;}
+    .home-side>#friends-card{padding:20px 22px;border-radius:22px;margin-bottom:0;
+      flex:1.15 1 0;min-height:0;overflow-y:auto;}
+    .home-side .friend .actions{flex-basis:100%;padding-left:52px;}
     /* Rules / saved / ban stay readable, not stretched full width */
     #view-rules,#view-saved,#view-ban,#view-maintenance{max-width:760px;margin:0 auto;width:100%;}
-    /* Chat: friends left, conversation centre, games right */
+    /* Chat: friends left, conversation takes the rest (owner
+       2026-12-31: no separate games panel on the right) */
     body.chat-open .wrap{max-width:1280px;padding:16px 22px;}
-    #view-chat{display:grid;grid-template-columns:250px minmax(0,1fr) 250px;
+    #view-chat{display:grid;grid-template-columns:250px minmax(0,1fr);
       grid-template-rows:auto minmax(0,1fr);column-gap:16px;min-height:0;}
     #view-chat>.chat-head{grid-column:1/-1;grid-row:1;}
     .desktop-friends{grid-column:1;grid-row:2;background:var(--card);
       border:1px solid var(--line);border-radius:20px;padding:20px 18px;
       overflow-y:auto;min-height:0;box-shadow:0 2px 10px var(--shadow);}
-    .desktop-friends h2,.desktop-games h2{font-size:17px;margin-bottom:14px;}
+    .desktop-friends h2{font-size:17px;margin-bottom:14px;}
     .desktop-friend{display:flex;align-items:center;gap:11px;padding:9px 0;}
     .desktop-friend .meta{min-width:0;}
     .desktop-friend .name{font-weight:700;font-size:15px;overflow-wrap:anywhere;}
@@ -1015,15 +1028,6 @@
       padding:16px 18px 14px;box-shadow:0 2px 10px var(--shadow);}
     html[data-theme="dark"] #chat-main{background:transparent;}
     .msg{max-width:68%;}
-    .desktop-games{grid-column:3;grid-row:2;background:#07352a;color:#fff;
-      border-radius:20px;padding:20px 18px;overflow-y:auto;min-height:0;
-      box-shadow:0 2px 10px var(--shadow);}
-    html[data-theme="dark"] .desktop-games{background:#0d2a21;border:1px solid var(--line);}
-    .desktop-games button{display:block;width:100%;text-align:left;border:none;
-      background:rgba(255,255,255,.09);color:#fff;border-radius:11px;
-      padding:12px 14px;margin-bottom:9px;font-size:15px;font-weight:600;
-      cursor:pointer;font-family:inherit;}
-    .desktop-games button:hover{background:rgba(255,255,255,.18);}
     .msg-action-bar{max-width:760px;border-radius:20px 20px 0 0;}
     .modal{max-width:460px;}
   }
@@ -1072,12 +1076,12 @@
       <button class="btn small secondary hidden" id="btn-install" type="button" style="display:block;margin:12px auto 0">Install app</button>
     </div>
 
-    <aside class="desktop-only why-panel" aria-label="Why Nawabian">
-      <h2>Why Nawabian?</h2>
-      <span class="why-item">College community</span>
-      <span class="why-item">7 games in chat</span>
-      <a class="why-item" href="/feed/">Anonymous feed</a>
-      <span class="why-item">Friends &amp; notifications</span>
+    <div class="home-side">
+    <aside class="desktop-only faq-panel" aria-label="Common questions">
+      <h2>Common questions</h2>
+      <div class="faq-scroll" id="desktop-faq-list">
+        <p class="faq-note">Loading common questions…</p>
+      </div>
     </aside>
 
     <div class="ad-card hidden" id="home-ad">
@@ -1102,6 +1106,7 @@
         <button class="btn small secondary" id="btn-restore">Restore</button>
       </div>
       <p class="note" style="margin:8px 0 0">Cleared your browser data? Enter a friend's reconnect code to get them back.</p>
+    </div>
     </div>
   </section>
 
@@ -1190,16 +1195,6 @@
       <h2>Your friends</h2>
       <div id="desktop-friends-list"></div>
       <p class="empty-note" id="desktop-friends-empty">No friends saved yet.</p>
-    </aside>
-    <aside class="desktop-only desktop-games" aria-label="Play a game">
-      <h2>Play a game</h2>
-      <button type="button" data-desktop-game="tictactoe">Tic-Tac-Toe</button>
-      <button type="button" data-desktop-game="connect4">Connect 4</button>
-      <button type="button" data-desktop-game="ludo">Ludo</button>
-      <button type="button" data-desktop-game="guti16">16 Guti</button>
-      <button type="button" data-desktop-game="chess">Chess</button>
-      <button type="button" data-desktop-game="dotsboxes">Dots &amp; Boxes</button>
-      <button type="button" data-desktop-game="uno">Uno</button>
     </aside>
 
     <div id="chat-searching" class="center hidden">
@@ -1352,7 +1347,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-31-desktop-fix';
+const FRONTEND_VERSION = '2026-12-31-desktop-fix2';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
@@ -5586,18 +5581,47 @@ $('menu-game').onclick = () => {
   ]);
   if (kbOpen) setTimeout(openPicker, 300); else openPicker();
 };
-// Desktop games sidebar: same invite path as the picker.
-document.querySelectorAll('[data-desktop-game]').forEach((b) => {
-  b.onclick = () => {
-    if (!inChat) { toast('Games can only be played while you are connected to someone.'); return; }
-    if (gameState && gameState.status === 'playing') {
-      if (!$('game-slot').querySelector('.game-panel')) renderGame(gameState);
-      toast('A game is already going on in this chat.');
-      return;
-    }
-    send({ type: 'game_invite', game: b.dataset.desktopGame });
+// Desktop home FAQ panel (replaces the old Why panel): same
+// admin-managed list as /helps, fetched only on wide screens so
+// phones pay nothing. Scrolls inside its box.
+(function loadDesktopFaqs() {
+  const box = $('desktop-faq-list');
+  if (!box) return;
+  let started = false;
+  const load = () => {
+    if (started || !window.matchMedia('(min-width:950px)').matches) return;
+    started = true;
+    const base = BACKEND_URL.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:');
+    fetch(base + '/api/faqs')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        box.innerHTML = '';
+        if (!data || !Array.isArray(data.faqs) || !data.faqs.length) {
+          const p = document.createElement('p');
+          p.className = 'faq-note';
+          p.innerHTML = 'See common questions in <a href="/helps">Helps</a>.';
+          box.appendChild(p);
+          return;
+        }
+        for (const faq of data.faqs) {
+          const details = document.createElement('details');
+          const summary = document.createElement('summary');
+          summary.textContent = faq.q;
+          const answer = document.createElement('p');
+          answer.className = 'faq-a';
+          answer.textContent = faq.a;
+          details.appendChild(summary);
+          details.appendChild(answer);
+          box.appendChild(details);
+        }
+      })
+      .catch(() => {
+        box.innerHTML = '<p class="faq-note">See common questions in <a href="/helps">Helps</a>.</p>';
+      });
   };
-});
+  load();
+  window.addEventListener('resize', load);
+})();
 $('menu-save').onclick = () => {
   closeChatMenu();
   saveCurrentChat();
