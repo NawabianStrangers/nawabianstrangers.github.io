@@ -132,6 +132,10 @@
     gap:10px;width:100%;text-align:left;border:none;background:none;color:var(--ink);
     font-size:15px;font-weight:600;padding:11px 10px;border-radius:10px;cursor:pointer;}
   .settings-menu .menu-item:hover{background:var(--green-soft);}
+  /* Owner 2026-12-31: Dark mode row always highlighted like its touched state. */
+  .settings-menu #home-dark-row{background:var(--green-soft);}
+  .settings-menu #btn-saved{justify-content:flex-start;}
+  .settings-menu #btn-saved svg{width:20px;height:20px;flex:0 0 auto;display:block;}
   .settings-menu .switch{margin-left:auto;flex:0 0 auto;position:relative;width:46px;height:26px;}
   .settings-menu .switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;z-index:1;}
   .settings-menu .switch .track{position:absolute;inset:0;border-radius:999px;background:#c9d6cf;transition:background .15s;}
@@ -293,6 +297,8 @@
     font-size:15.5px;font-weight:600;padding:12px 12px;border-radius:12px;
     font-family:inherit;}
   .chat-menu .menu-item:hover{background:var(--green-soft);}
+  /* Owner 2026-12-31: chat Dark mode row always highlighted too. */
+  .chat-menu #menu-dark-row{background:var(--green-soft);}
   .chat-menu .menu-item:disabled{opacity:.4;cursor:not-allowed;}
   .chat-menu .menu-item:disabled:hover{background:none;}
   .chat-menu .menu-item.danger{color:var(--danger);}
@@ -966,7 +972,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
         <div class="settings-menu hidden" id="settings-menu" role="menu">
-          <button class="menu-item" id="btn-saved" type="button">Saved messages</button>
+          <button class="menu-item" id="btn-saved" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Saved messages</span></button>
           <label class="menu-item" id="home-dark-row"><span>Dark mode</span>
             <span class="switch"><input type="checkbox" id="home-dark-toggle" aria-label="Dark mode"><span class="track"></span></span></label>
         </div>
@@ -1247,7 +1253,7 @@ const BACKEND_URL = 'wss://nawabian-strangers-server.onrender.com';
 // Sent/Seen label never showed in live testing. Bump together with
 // MIN_FRONTEND_VERSION in backend/server.js when a frontend change must
 // reach everyone.
-const FRONTEND_VERSION = '2026-12-31-feed-fixes';
+const FRONTEND_VERSION = '2026-12-31-settings-highlight';
 
 // ---------- local storage ----------
 // Anonymous id + saved friends. Chats are never stored — except a chat
