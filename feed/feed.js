@@ -666,13 +666,12 @@
     menu.className = 'menu';
     menu.innerHTML = isOwn
       ? '<button type="button" class="menu-item" data-act="edit">Edit post</button>' +
+        '<button type="button" class="menu-item" data-act="copy">Copy link</button>' +
+        '<button type="button" class="menu-item danger" data-act="delete">Delete post</button>' +
         '<div class="menu-divider"></div>' +
         '<div class="menu-label">Privacy</div>' +
         '<div class="menu-privacy"><select class="privacy-select" data-menu-privacy ' +
-          'aria-label="Privacy">' + privacyOptions(post.privacy) + '</select></div>' +
-        '<div class="menu-divider"></div>' +
-        '<button type="button" class="menu-item" data-act="copy">Copy link</button>' +
-        '<button type="button" class="menu-item danger" data-act="delete">Delete post</button>'
+          'aria-label="Privacy">' + privacyOptions(post.privacy) + '</select></div>'
       : '<button type="button" class="menu-item" data-act="copy">Copy link</button>' +
         '<button type="button" class="menu-item danger" data-act="report">Report post</button>';
     card.appendChild(menu);
