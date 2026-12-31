@@ -595,7 +595,10 @@
   }
 
   function copyPostLink(post) {
-    var url = location.origin + postUrl(post.id);
+    /* Backend URL: preview crawlers get og:title/og:description with
+       the author and post text; a human browser is redirected to
+       /feed/post/?id=... (see backend feed.js handleSharePreview). */
+    var url = API_BASE + '/feed/post/' + encodeURIComponent(post.id);
     function done() { toast('Link copied.'); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
